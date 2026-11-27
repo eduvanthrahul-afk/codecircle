@@ -1,0 +1,99 @@
+# CodeCircle Architecture
+
+Target: **1,000 concurrent users** (connected over WebSockets at the same time),
+with headroom to grow by adding instances rather than rewriting.
+
+## Components
+
+```
+                         ┌───────────────── Nginx (TLS, LB, WS upgrade) ─────────────────┐
+                         ▼                          ▼                                    ▼
+                    [frontend]            [core-api × N] (stateless)            [collab-server × 1..N]
+                                           │   ▲      ▲  │                       Yjs CRDT sync
+                                           │   │      │  └── Redis Pub/Sub ◄──┐  (editor + whiteboard)
+                                           │   │      │      room:{id} fanout │
+                                  produce  ▼   │consume                       │
+                                   ┌──────────────────┐                      │
+                                   │      Kafka       │                      │
+                                   └──┬────────────┬──┘                      │
+                                      ▼            ▼                         │
+                             [judge-worker × N] [cf-poller × 1 (leader)]     │
+                                      │            │                         │
+                             Docker sandbox     Codeforces API ── cached in Redis
+                              per code run
+                   PostgreSQL ◄── users, rooms, matches, ratings, sessions
+```
+
+| Component | Responsibility | How it scales |
+|---|---|---|
+| **core-api** | Auth (JWT), rooms, matchmaking, ratings, leaderboards, battle WebSockets | Stateless; add instances behind Nginx |
+| **judge-worker** | Runs code in throwaway Docker containers | Kafka consumer group; add workers |
+| **cf-poller** | Detects Codeforces verdicts for players in live matches | Single leader (the external API limit is the bottleneck) |
+| **collab-server** | Yjs sync for the shared editor and whiteboard | Rooms are sharded by room id |
+| **PostgreSQL** | Durable data | One primary is plenty at this scale |
+| **Redis** | Matchmaking queue, leaderboards, room state, cache, rate limits, pub/sub | One instance is plenty at this scale |
+| **Kafka** | Async jobs and domain events | Partitions = max parallel consumers |
+
+## Design decisions for 1k users
+
+### 1. Stateless API with no sticky sessions
+- JWT auth, so any instance can serve any request.
+- **WebSocket fanout through Redis Pub/Sub.** A user connected to instance A must
+  see events produced on instance B. Every instance subscribes to `room:{id}`
+  channels for the rooms its sockets are in. Publishing an event means one
+  `PUBLISH`, and each instance forwards it to its local sockets.
+- Java 21 **virtual threads** (`spring.threads.virtual.enabled=true`), so blocking
+  I/O (JDBC, Redis) doesn't exhaust a thread pool under load.
+
+### 2. Kafka for work that is slow, bursty, or must not be lost
+| Topic | Key | Partitions | Producer → Consumer |
+|---|---|---|---|
+| `code.run.requested` | roomId | 6 | core-api → judge-worker |
+| `code.run.completed` | roomId | 6 | judge-worker → core-api |
+| `cf.watch.requested` | matchId | 3 | core-api → cf-poller |
+| `cf.verdict.detected` | matchId | 3 | cf-poller → core-api |
+| `match.finished` | matchId | 3 | core-api → rating consumer |
+| `*.dlq` | same | 1 | failed after retries |
+
+- Keyed by room/match, so events for one room stay **in order**.
+- Consumers are **idempotent** (they dedupe on event id), since Kafka is at-least-once.
+- Retries with exponential backoff, then a dead-letter topic.
+- **Backpressure:** if 300 people press Run at once, jobs wait in Kafka and workers
+  drain them at a safe rate. The API never blocks on code execution.
+
+### 3. The Codeforces rate limit is the real bottleneck
+Codeforces allows about **1 API call every 2 seconds**. Polling `user.status` once
+per player would take 200 s per cycle for 100 players in matches, which is far too slow.
+
+Solution:
+- **Primary:** poll `problemset.recentStatus?count=1000` (submissions across the
+  whole site) **once every 2 s** and filter by the handles in live matches. A single
+  call covers every player.
+- **Fallback:** if a watched player's submission might have scrolled out of that
+  window, a per-handle `user.status?count=10` check runs through a **global Redis token bucket**.
+- The problem set is cached in Redis and refreshed daily.
+- Only one poller instance is active at a time (Redis lock with TTL), so two
+  pollers can never double the request rate.
+
+### 4. Judge sandbox
+Each run gets a throwaway container:
+`--network none --memory 256m --cpus 0.5 --pids-limit 64 --read-only --user 1000 --cap-drop ALL --security-opt no-new-privileges`,
+with a tmpfs `/tmp` and a hard wall-clock kill.
+Each worker runs at most `JUDGE_CONCURRENCY` containers (default 4).
+Rough capacity: a run takes about 1–2 s, so 3 workers × 4 slots gives about 6–12 runs/s.
+Users are limited to 10 runs/min.
+
+### 5. Capacity estimate (1k concurrent users)
+| Resource | Estimate |
+|---|---|
+| WebSocket connections | 1,000 ≈ under 100 MB heap; one instance can handle it, two give redundancy |
+| Room event rate | about 2–5 msg/s per active room, a few hundred msg/s in total |
+| Postgres | HikariCP pool of 20 per instance; hot reads served from Redis |
+| Redis | well under 5k ops/s |
+| Deployment | one 4 vCPU / 16–24 GB VM running Docker Compose |
+
+Verified with a k6 load test (`load-tests/`), whose results are recorded in the README.
+
+### 6. Observability
+Spring Actuator + Micrometer → Prometheus → Grafana: request latency, WebSocket
+sessions, Kafka consumer lag, judge queue depth, Codeforces API calls/min.

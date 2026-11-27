@@ -1,0 +1,18 @@
+# Secrets
+.env
+*.pem
+
+# Build output
+target/
+build/
+dist/
+node_modules/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
