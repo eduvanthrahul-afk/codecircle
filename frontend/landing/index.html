@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CodeCircle: 1v1 your friends in DSA</title>
-<meta name="description" content="Make a room, drop a Codeforces problem nobody's solved, race to Accepted. Winner takes the aura.">
+<title>CodeCircle: solve faster than your friends</title>
+<meta name="description" content="Same problem. Same clock. One winner. Race your friends to Accepted on Codeforces problems none of you has solved.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 1l4 9 10-3-6 9 7 7-10 0-5 9-5-9-10 0 7-7-6-9 10 3z' fill='%23FFE14D' stroke='%23000' stroke-width='2'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -332,6 +332,8 @@ footer {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+.top-nav { display: flex; align-items: center; gap: 1.2rem; }
+.top-nav a:not(.btn) { font: 400 1.15rem var(--hand); }
 </style>
 </head>
 <body>
@@ -341,7 +343,7 @@ footer {
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1l4 9 10-3-6 9 7 7-10 0-5 9-5-9-10 0 7-7-6-9 10 3z" fill="#FFE14D" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg>
     CodeCircle
   </a>
-  <a class="btn btn-sm" href="#join">Lock in</a>
+  <nav class="top-nav"><a href="../app/index.html">Open the app</a><a class="btn btn-sm" href="#join">Claim your spot</a></nav>
 </header>
 
 <main id="top">
@@ -350,17 +352,17 @@ footer {
 <section class="hero" aria-labelledby="heroTitle">
   <div class="panel title-panel slam">
     <div>
-      <h1 id="heroTitle">1v1 the homies in DSA. winner takes the aura.</h1>
-      <p class="sub">Make a room, drop a Codeforces problem nobody's solved, race to Accepted. Losing is a skill issue (temporary).</p>
+      <h1 id="heroTitle">solve faster than your friends.</h1>
+      <p class="sub">Same problem. Same clock. One winner. Race your friends to Accepted on a Codeforces problem none of you has solved.</p>
       <form class="lockin" novalidate>
         <label class="sr-only" for="heroEmail">Email</label>
-        <input id="heroEmail" type="email" placeholder="your@email.fr" autocomplete="email" required>
-        <button class="btn" type="submit">Lock in</button>
+        <input id="heroEmail" type="email" placeholder="you@example.com" autocomplete="email" required>
+        <button class="btn" type="submit">Claim your spot</button>
         <p class="form-msg" role="status" aria-live="polite"></p>
       </form>
-      <p class="fine">Waitlist is open. One email when the beta drops. No spam, no cap.</p>
+      <p class="fine">Early access is open. One email when it launches. Nothing else. Or <a href="../app/index.html">jump in now</a>.</p>
     </div>
-    <div class="burst" aria-hidden="true">free<br>aura<br>inside</div>
+    <div class="burst" aria-hidden="true">first<br>AC<br>wins</div>
   </div>
 
   <!-- the story of one round, as a comic -->
@@ -368,7 +370,7 @@ footer {
     <li class="panel slam">
       <span class="box-cap">The group chat, 11:47 pm</span>
       <div class="scene">
-        <div class="bubble">bet. 1v1 me. room code K7PX3M</div>
+        <div class="bubble">1v1 me. Room code K7PX3M.</div>
       </div>
       <div class="scene" aria-hidden="true">
         <svg viewBox="0 0 120 90"><ellipse cx="60" cy="60" rx="44" ry="30" fill="#FFE14D" stroke="#000" stroke-width="4"/><circle cx="46" cy="55" r="5"/><circle cx="74" cy="55" r="5"/><path d="M44 70 q16 10 32 0" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"/><path d="M38 44 l14 4 M82 44 l-14 4" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
@@ -385,12 +387,12 @@ footer {
       <div class="scene" aria-hidden="true">
         <svg viewBox="0 0 120 100"><ellipse cx="60" cy="62" rx="42" ry="32" fill="#7FE3FF" stroke="#000" stroke-width="4"/><path d="M42 54 l10 6 M42 60 l10 -6 M68 54 l10 6 M68 60 l10 -6" stroke="#000" stroke-width="4" stroke-linecap="round"/><path d="M46 80 q14 -9 28 0" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"/><path d="M100 30 q6 10 0 16 q-6 -6 0 -16z" fill="#fff" stroke="#000" stroke-width="3"/><path d="M14 40 q5 9 0 14 q-5 -5 0 -14z" fill="#fff" stroke="#000" stroke-width="3"/></svg>
       </div>
-      <p class="verdict">WA on test 4 💀</p>
+      <p class="verdict">WA on test 4.</p>
     </li>
     <li class="panel slam p-ac">
       <span class="box-cap">Minute 23</span>
       <div class="scene">
-        <div class="burst">accepted!!<small>+24 aura, first AC wins</small></div>
+        <div class="burst">accepted!<small>first AC wins</small></div>
       </div>
     </li>
   </ol>
@@ -398,14 +400,14 @@ footer {
 
 <div class="ticker" aria-hidden="true">
   <div class="ticker-track" id="ticker">
-    <span>sheesh</span><span>WA on test 4 💀</span><span>she ate</span><span>it's giving O(n log n)</span><span>lowkey cooked</span><span>main character energy</span><span>touch grass after</span><span>that greedy was goated</span><span>rating −12, we move</span>
+    <span>Accepted</span><span>WA on test 4</span><span>first AC wins</span><span>O(n log n)</span><span>+24 rating</span><span>same problem, same clock</span><span>TLE on test 12</span><span>run it back</span><span>rating −12. next.</span>
   </div>
 </div>
 
 <!-- ===================== MODES ===================== -->
 <section aria-labelledby="modesTitle">
-  <h2 class="caption" id="modesTitle">Meanwhile, three ways to farm aura...</h2>
-  <p class="lede">Pick your era. Switch anytime.</p>
+  <h2 class="caption" id="modesTitle">Meanwhile, three ways to play...</h2>
+  <p class="lede">Pick one. Switch anytime.</p>
   <div class="modes">
     <div class="mode-list" role="tablist" aria-label="Modes">
       <button class="mode-btn" role="tab" id="tab-battle" aria-controls="modePage" aria-selected="true">Friend battle</button>
@@ -419,39 +421,39 @@ footer {
 
 <!-- ===================== FAQ ===================== -->
 <section aria-labelledby="faqTitle">
-  <h2 class="caption" id="faqTitle">Later, someone asks the sus questions...</h2>
+  <h2 class="caption" id="faqTitle">Later, someone asks the fair questions...</h2>
   <div class="chat">
     <div class="line you">
       <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
-      <p class="bubble">is it free tho?</p>
+      <p class="bubble">is it free?</p>
     </div>
     <div class="line them">
       <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
-      <p class="bubble">Yes. Free in beta, and battles with friends stay free. We're not paywalling your aura.</p>
+      <p class="bubble">Yes. Friend battles stay free.</p>
     </div>
     <div class="line you">
       <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
-      <p class="bubble">does it work with leetcode?</p>
+      <p class="bubble">does it work with LeetCode?</p>
     </div>
     <div class="line them">
       <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
-      <p class="bubble">Not right now. Battles use Codeforces problems because Codeforces has an official API that shows us your verdicts. You solve on Codeforces like always; we run the room, the timer and the leaderboard.</p>
+      <p class="bubble">Not yet. Battles use Codeforces problems because Codeforces has an official API that shows us your verdicts. You solve on Codeforces. We run the room, the clock and the leaderboard.</p>
     </div>
     <div class="line you">
       <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
-      <p class="bubble">what if someone uses my handle to farm wins</p>
+      <p class="bubble">can someone else use my handle?</p>
     </div>
     <div class="line them">
       <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
-      <p class="bubble">Can't happen. To link a handle you submit code that fails to compile to one specific problem, and only the account owner can do that.</p>
+      <p class="bubble">No. Linking a handle means submitting a compile error to one specific problem from that account. Only the owner can do that.</p>
     </div>
     <div class="line you">
       <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
-      <p class="bubble">i'm lowkey bad at DSA. will i get cooked?</p>
+      <p class="bubble">what if i'm not that good yet?</p>
     </div>
     <div class="line them">
       <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
-      <p class="bubble">Ranked matches you with people near your rating, and friend battles don't touch your rating at all. Study rooms are there for when the homie needs to explain DP without a crashout.</p>
+      <p class="bubble">Ranked matches you with players at your level. Friend battles don't touch your rating. Study rooms are where you get better.</p>
     </div>
   </div>
 </section>
@@ -459,12 +461,12 @@ footer {
 <!-- ===================== FINALE ===================== -->
 <section class="finale" id="join" aria-labelledby="finaleTitle">
   <div class="panel">
-    <h2 id="finaleTitle">your arc starts here.</h2>
-    <p>Join the waitlist and be first in when battles go live. Main character behavior, honestly.</p>
+    <h2 id="finaleTitle">the clock's ready. are you?</h2>
+    <p>Claim your spot and hear first when it launches. Or <a href="../app/index.html">open the app</a> and start a room now.</p>
     <form class="lockin" novalidate>
       <label class="sr-only" for="footEmail">Email</label>
-      <input id="footEmail" type="email" placeholder="your@email.fr" autocomplete="email" required>
-      <button class="btn" type="submit">Lock in</button>
+      <input id="footEmail" type="email" placeholder="you@example.com" autocomplete="email" required>
+      <button class="btn" type="submit">Claim your spot</button>
       <p class="form-msg" role="status" aria-live="polite"></p>
     </form>
     <div class="tbc" aria-hidden="true"><span>To be continued</span></div>
@@ -474,8 +476,8 @@ footer {
 </main>
 
 <footer>
-  <span>© 2026 CodeCircle. Made by a competitive programmer, for the group chat.</span>
-  <span>Problems via the <a href="https://codeforces.com/apiHelp">Codeforces API</a>. Not affiliated with Codeforces, fr.</span>
+  <span>© 2026 CodeCircle. Built by a competitive programmer.</span>
+  <span>Problems via the <a href="https://codeforces.com/apiHelp">Codeforces API</a>. Not affiliated with Codeforces.</span>
 </footer>
 
 <script>
@@ -484,7 +486,7 @@ footer {
   const $ = (s, r = document) => r.querySelector(s);
 
   /* ---------- sound-effect words: click anywhere that isn't a control ---------- */
-  const WORDS = ["BONK!", "SHEESH!", "W!", "POW!", "NO CAP!", "SLAY!", "AURA+", "BUSSIN!", "YEET!", "FR FR!"];
+  const WORDS = ["POW!", "AC!", "BONK!", "WA!", "TLE!", "+24!", "BOOM!", "O(1)!", "GG!", "NEXT!"];
   function sfx(x, y, word) {
     if (reduced) return;
     const el = document.createElement("span");
@@ -501,30 +503,41 @@ footer {
     sfx(e.clientX, e.clientY);
   });
 
-  /* ---------- waitlist ----------
-     No backend yet: emails are kept in this browser only. To go live,
-     POST the email to the core-api waitlist endpoint inside the submit handler. */
+  /* ---------- waitlist: saved by core-api (POST /api/waitlist) ---------- */
+  const API = (window.CODECIRCLE_API || "http://localhost:8080").replace(/\/$/, "");
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   document.querySelectorAll(".lockin").forEach(form => {
     const input = form.querySelector("input"), msg = form.querySelector(".form-msg"), btn = form.querySelector("button");
-    form.addEventListener("submit", e => {
+    const fail = (text) => { msg.className = "form-msg err"; msg.textContent = text; };
+    form.addEventListener("submit", async e => {
       e.preventDefault();
       const email = input.value.trim();
       if (!EMAIL.test(email)) {
-        msg.className = "form-msg err";
-        msg.textContent = "That email is lowkey broken. Check the @ and the dot.";
+        fail("That email doesn't look right. Check the @ and the domain.");
         input.focus();
         return;
       }
-      const list = JSON.parse(localStorage.getItem("cc-waitlist") || "[]");
-      const already = list.includes(email);
-      if (!already) { list.push(email); localStorage.setItem("cc-waitlist", JSON.stringify(list)); }
+      btn.disabled = true;
+      let already;
+      try {
+        const res = await fetch(API + "/api/waitlist", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }),
+        });
+        if (res.status === 429) { fail("Too many tries from here. Give it a minute."); return; }
+        if (!res.ok) { fail("That didn't go through. Try again in a moment."); return; }
+        already = (await res.json()).alreadyOnList;
+      } catch {
+        fail("Can't reach the server right now. Try again in a moment.");
+        return;
+      } finally {
+        btn.disabled = false;
+      }
       msg.className = "form-msg ok";
-      msg.textContent = already ? "You're already locked in. Patience is also aura." : "Locked in! +1000 aura. We'll email you when the beta drops.";
-      btn.textContent = "Locked in!";
+      msg.textContent = already ? "You're already on the list." : "Spot claimed. We'll email you when it launches.";
+      btn.textContent = "Spot claimed";
       input.value = "";
       const r = btn.getBoundingClientRect();
-      sfx(r.left + r.width / 2, r.top - 10, "LOCKED IN!");
+      sfx(r.left + r.width / 2, r.top - 10, "CLAIMED!");
       if (!reduced) {
         document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake");
       }
@@ -535,21 +548,21 @@ footer {
   const MODES = {
     battle: {
       title: "Friend battle",
-      body: "Pull up with the squad. Make a room, send the code, and everyone gets the same Codeforces problem nobody has solved. The group chat finally gets receipts.",
-      perks: ["Up to 8 players per room", "Every WA shows up live for everyone", "Doesn't touch your rating, so go feral"],
-      bubble: "ratio'd my roommate in 14 min"
+      body: "Your room, your friends, one problem nobody has seen. Every verdict shows up live, so there's nowhere to hide.",
+      perks: ["Up to 8 players per room", "Live verdicts for everyone", "No rating on the line"],
+      bubble: "settle it."
     },
     ranked: {
       title: "Ranked 1v1",
-      body: "Hit queue and get matched with someone near your rating. Win and you climb. Lose and it's character development.",
-      perks: ["Matched by rating; the range widens the longer you wait", "Beating stronger players pays more", "Global, friends and college leaderboards"],
-      bubble: "bronze to gold arc loading..."
+      body: "Queue up and get matched with someone at your level. Win and you climb. Lose and you know exactly why.",
+      perks: ["Matched by rating; the range widens the longer you wait", "Beat stronger players, climb faster", "Global leaderboard"],
+      bubble: "earn your rank."
     },
     study: {
       title: "Study room",
-      body: "Same room, zero pressure. One shared code editor everyone types in live, a Run button, and an infinite whiteboard to draw the DP table until it clicks.",
-      perks: ["Shared live editor with everyone's cursors", "Run Java, C++ or Python right there", "Infinite whiteboard; the host can lock it to teach"],
-      bubble: "ohhh so THAT'S memoization"
+      body: "No clock. A shared editor everyone types in live, a Run button, and an infinite whiteboard to work it out together.",
+      perks: ["Shared live editor with everyone's cursors", "Run C++, Java or Python in the room", "Infinite whiteboard the host can lock to teach"],
+      bubble: "learn it. then go win."
     }
   };
   const tabs = [...document.querySelectorAll(".mode-btn")];
