@@ -51,3 +51,8 @@ codecircle:
     # Codeforces asks for at most one call per 2 s; keep a small safety margin.
     min-interval: ${CF_MIN_INTERVAL:PT2.1S}
     problem-sync-cron: ${CF_PROBLEM_SYNC_CRON:0 30 3 * * *}
+    # One recentStatus call per cycle covers every live battle. Slower than min-interval
+    # on purpose, so other Codeforces calls still get rate-limit slots.
+    poll-interval: ${CF_POLL_INTERVAL:PT3S}
+  kafka:
+    replicas: ${KAFKA_REPLICAS:1}
