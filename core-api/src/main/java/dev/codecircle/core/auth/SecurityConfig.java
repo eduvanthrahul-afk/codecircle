@@ -15,13 +15,18 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 
 @Configuration
 public class SecurityConfig {
@@ -37,8 +42,22 @@ public class SecurityConfig {
                         // The upgrade is authenticated by JwtHandshakeInterceptor (token in the query string).
                         .requestMatchers("/ws/**").permitAll()
                         .anyRequest().authenticated())
+                .cors(Customizer.withDefaults())
                 .oauth2ResourceServer(rs -> rs.jwt(jwt -> {}));
         return http.build();
+    }
+
+    /** The web app is served from its own origin, so the browser needs CORS to call the API. */
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(@Value("${codecircle.allowed-origins}") List<String> origins) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOriginPatterns(origins);
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        cors.setMaxAge(Duration.ofHours(1));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", cors);
+        return source;
     }
 
     @Bean

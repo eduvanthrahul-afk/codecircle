@@ -57,5 +57,5 @@ codecircle:
     poll-interval: ${CF_POLL_INTERVAL:PT3S}
   kafka:
     replicas: ${KAFKA_REPLICAS:1}
-  ws:
-    allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:*}
+  # Origins the web app is served from (CORS for /api, origin check for /ws).
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}

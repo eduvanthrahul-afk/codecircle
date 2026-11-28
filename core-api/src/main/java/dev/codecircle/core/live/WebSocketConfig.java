@@ -23,7 +23,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private final String[] allowedOrigins;
 
     public WebSocketConfig(RoomService rooms, LocalRoomSockets sockets, JsonMapper json, JwtDecoder jwtDecoder,
-                           @Value("${codecircle.ws.allowed-origins}") String[] allowedOrigins) {
+                           @Value("${codecircle.allowed-origins}") String[] allowedOrigins) {
         this.rooms = rooms;
         this.sockets = sockets;
         this.json = json;
