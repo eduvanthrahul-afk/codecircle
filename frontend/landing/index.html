@@ -5,567 +5,507 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CodeCircle: 1v1 your friends in DSA</title>
 <meta name="description" content="Make a room, drop a Codeforces problem nobody's solved, race to Accepted. Winner takes the aura.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><rect width='8' height='8' fill='%23000'/><rect x='1' y='1' width='6' height='6' fill='%2339FF14'/><rect x='2' y='2' width='4' height='4' fill='%23000'/><rect x='3' y='3' width='2' height='2' fill='%23FF2E88'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 1l4 9 10-3-6 9 7 7-10 0-5 9-5-9-10 0 7-7-6-9 10 3z' fill='%23FFE14D' stroke='%23000' stroke-width='2'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Chakra+Petch:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Patrick+Hand&display=swap" rel="stylesheet">
 <style>
 :root {
-  --void: #000000;
-  --acid: #39FF14;
-  --pink: #FF2E88;
-  --volt: #2E5BFF;
-  --cream: #FFF6D6;
-  --chrome: #B8B8C8;
+  --sky: #7FE3FF;
+  --sky-dot: #4FC9F0;
+  --ink: #000000;
+  --red: #FF3B3B;
+  --sun: #FFE14D;
+  --grape: #8B5CFF;
+  --paper: #FFFFFF;
 
-  --pixel: "Silkscreen", ui-monospace, monospace;
-  --body: "Chakra Petch", system-ui, sans-serif;
+  --display: "Luckiest Guy", "Arial Black", sans-serif;
+  --hand: "Patrick Hand", "Comic Sans MS", cursive;
 
-  /* type scale: 1.333 (perfect fourth) */
-  --s-1: .8125rem;
-  --s0: 1.0625rem;
-  --s1: 1.4rem;
-  --s2: 1.875rem;
-  --s3: 2.5rem;
-  --s4: clamp(2.3rem, 5.6vw, 5rem);
+  /* scale: 1.333 */
+  --s-1: 1rem;
+  --s0: 1.25rem;
+  --s1: 1.65rem;
+  --s2: 2.2rem;
+  --s3: clamp(2.2rem, 4.6vw, 3.4rem);
+  --s4: clamp(2.8rem, 7vw, 6rem);
 
-  --gutter: clamp(1.1rem, 4vw, 3rem);
+  --ink-w: 4px;
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --pop: 6px 6px 0 var(--ink);
 }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  background: var(--void);
-  color: var(--cream);
-  font: 500 var(--s0)/1.55 var(--body);
+  font: 400 var(--s0)/1.35 var(--hand);
+  color: var(--ink);
+  background-color: var(--sky);
+  background-image: radial-gradient(var(--sky-dot) 22%, transparent 23%);
+  background-size: 14px 14px;
   overflow-x: hidden;
 }
-::selection { background: var(--pink); color: var(--void); }
-a { color: var(--acid); }
-:focus-visible { outline: 3px dashed var(--acid); outline-offset: 4px; }
+body.shake { animation: shake .45s cubic-bezier(.36,.07,.19,.97); }
+@keyframes shake {
+  10%, 90% { transform: translate(-2px, 1px); }
+  20%, 80% { transform: translate(4px, -2px); }
+  30%, 50%, 70% { transform: translate(-7px, 3px); }
+  40%, 60% { transform: translate(7px, -3px); }
+}
+::selection { background: var(--sun); }
+a { color: var(--ink); text-decoration-thickness: 2px; }
+:focus-visible { outline: 4px solid var(--red); outline-offset: 4px; }
 
-/* ---------- CRT layer: scanlines + vignette over everything ---------- */
-.crt {
-  position: fixed; inset: 0; pointer-events: none; z-index: 90;
-  background:
-    repeating-linear-gradient(to bottom, rgba(255,255,255,.035) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);
-  animation: flicker 6s infinite steps(1);
+/* ---------- shared comic parts ---------- */
+.panel {
+  position: relative; overflow: hidden;
+  background: var(--paper);
+  border: var(--ink-w) solid var(--ink);
+  box-shadow: var(--pop);
 }
-@keyframes flicker { 0%,100% { opacity: 1 } 47% { opacity: .85 } 48% { opacity: 1 } 73% { opacity: .92 } }
+.caption {
+  display: inline-block;
+  font: 400 var(--s1)/1.1 var(--display); letter-spacing: .01em;
+  background: var(--sun); border: var(--ink-w) solid var(--ink);
+  padding: .45rem .9rem .3rem; margin: 0 0 1.6rem;
+  box-shadow: 4px 4px 0 var(--ink);
+  transform: rotate(-1.5deg);
+}
+.bubble {
+  position: relative; display: inline-block;
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 50% / 42%;
+  padding: .9rem 1.3rem; font: 400 var(--s0)/1.15 var(--hand); text-align: center;
+  max-width: 15rem;
+}
+.bubble::after { /* tail */
+  content: ""; position: absolute; bottom: -16px; left: 28%;
+  border: 9px solid transparent; border-top: 16px solid var(--ink);
+}
+.bubble::before {
+  content: ""; position: absolute; bottom: -10px; left: calc(28% + 3px); z-index: 1;
+  border: 6px solid transparent; border-top: 11px solid var(--paper);
+}
+.bubble.right::after { left: auto; right: 28%; }
+.bubble.right::before { left: auto; right: calc(28% + 3px); }
 
-/* ---------- boot: the screen switches on ---------- */
-.boot {
-  position: fixed; inset: 0; z-index: 100; background: var(--void);
-  display: grid; place-items: center; pointer-events: none;
+.burst {
+  display: grid; place-items: center; text-align: center;
+  font: 400 var(--s2)/.95 var(--display); color: var(--ink);
+  background: var(--sun);
+  clip-path: polygon(50% 0, 61% 18%, 82% 6%, 79% 29%, 100% 32%, 85% 50%, 100% 68%, 79% 71%, 82% 94%, 61% 82%, 50% 100%, 39% 82%, 18% 94%, 21% 71%, 0 68%, 15% 50%, 0 32%, 21% 29%, 18% 6%, 39% 18%);
+  padding: 2.4rem;
 }
-.boot::before {
-  content: ""; width: 100%; height: 4px; background: var(--cream);
-  box-shadow: 0 0 40px 8px var(--acid);
-  animation: powerOn .9s cubic-bezier(.7,0,.3,1) forwards;
+
+.btn {
+  font: 400 var(--s0)/1 var(--display); letter-spacing: .02em;
+  background: var(--red); color: var(--paper);
+  border: var(--ink-w) solid var(--ink); padding: .95rem 1.5rem .8rem; cursor: pointer;
+  box-shadow: var(--pop); text-decoration: none; display: inline-block;
+  -webkit-text-stroke: 1px var(--ink);
+  transition: transform .08s, box-shadow .08s;
 }
-.boot-text {
-  position: absolute; font: 700 var(--s1) var(--pixel); color: var(--acid);
-  opacity: 0; animation: bootText .9s .15s steps(2) forwards;
-}
-.boot.done { animation: bootOut .35s forwards; }
-@keyframes powerOn {
-  0% { transform: scaleX(0); }
-  40% { transform: scaleX(1); height: 4px; }
-  100% { transform: scaleX(1); height: 100vh; opacity: 0; }
-}
-@keyframes bootText { 0% { opacity: 0 } 50% { opacity: 1 } 100% { opacity: 0 } }
-@keyframes bootOut { to { opacity: 0; visibility: hidden; } }
+.btn:hover { transform: translate(-2px, -2px) rotate(-1deg); box-shadow: 8px 8px 0 var(--ink); }
+.btn:active { transform: translate(6px, 6px); box-shadow: 0 0 0 var(--ink); }
+.btn-sm { font-size: var(--s-1); padding: .6rem 1rem .5rem; box-shadow: 4px 4px 0 var(--ink); }
 
 /* ---------- header ---------- */
 .top {
-  position: sticky; top: 0; z-index: 50;
-  display: flex; align-items: center; gap: 1rem;
-  padding: .75rem var(--gutter);
-  background: rgba(0,0,0,.82); backdrop-filter: blur(6px);
-  border-bottom: 2px solid var(--volt);
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .7rem var(--gutter);
+  background: var(--paper); border-bottom: var(--ink-w) solid var(--ink);
 }
-.logo { font: 700 var(--s1) var(--pixel); color: var(--cream); text-decoration: none; letter-spacing: -.02em; }
-.logo span { color: var(--acid); }
-.aura { flex: 1; display: flex; align-items: center; gap: .6rem; max-width: 22rem; margin-left: auto; }
-.aura-label { font: 400 var(--s-1) var(--pixel); color: var(--chrome); white-space: nowrap; }
-.aura-bar { flex: 1; height: 14px; border: 2px solid var(--chrome); padding: 2px; }
-.aura-fill {
-  height: 100%; width: 0;
-  background: repeating-linear-gradient(90deg, var(--pink) 0 6px, transparent 6px 8px);
-  transition: width .1s linear;
+.logo {
+  font: 400 var(--s1)/1 var(--display); text-decoration: none; color: var(--ink);
+  display: flex; align-items: center; gap: .5rem;
 }
-
-/* ---------- buttons + form ---------- */
-.btn {
-  font: 700 var(--s0) var(--pixel); text-transform: none;
-  background: var(--pink); color: var(--void);
-  border: 3px solid var(--void); padding: .85rem 1.4rem; cursor: pointer;
-  box-shadow: 5px 5px 0 var(--acid);
-  transition: transform .08s, box-shadow .08s;
-}
-.btn:hover { transform: translate(-2px,-2px); box-shadow: 7px 7px 0 var(--acid); }
-.btn:active { transform: translate(5px,5px); box-shadow: 0 0 0 var(--acid); }
-.btn-sm { font-size: var(--s-1); padding: .55rem .9rem; box-shadow: 3px 3px 0 var(--acid); }
-
-.lockin { display: flex; flex-wrap: wrap; gap: .75rem; max-width: 34rem; }
-.lockin input {
-  flex: 1 1 14rem; min-width: 0;
-  font: 500 var(--s0) var(--body); color: var(--cream);
-  background: transparent; border: 3px solid var(--chrome); padding: .8rem 1rem;
-}
-.lockin input::placeholder { color: #8a8a99; }
-.lockin input:focus-visible { outline: none; border-color: var(--acid); box-shadow: 0 0 0 3px rgba(57,255,20,.25); }
-.form-msg { flex-basis: 100%; margin: 0; min-height: 1.6em; font-size: var(--s-1); }
-.form-msg.ok { color: var(--acid); }
-.form-msg.err { color: var(--pink); }
+.logo svg { width: 34px; height: 34px; }
 
 /* ---------- hero ---------- */
-.hero {
-  position: relative;
-  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
-  gap: clamp(2rem, 5vw, 4.5rem); align-items: center;
-  padding: clamp(3rem, 8vw, 6.5rem) var(--gutter) clamp(3rem, 6vw, 5rem);
-  min-height: calc(100vh - 60px);
+.hero { padding: clamp(1.8rem, 5vw, 3.5rem) var(--gutter) clamp(3rem, 7vw, 5rem); }
+.title-panel {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr); gap: 2rem; align-items: center;
+  padding: clamp(1.6rem, 4vw, 3rem);
+  background: var(--sun);
+  background-image: radial-gradient(rgba(255,59,59,.35) 20%, transparent 21%);
+  background-size: 10px 10px;
 }
-.hero h1 {
-  position: relative;
-  font: 700 var(--s4)/.95 var(--pixel); letter-spacing: -.04em;
-  margin: 0 0 1.5rem; color: var(--cream);
+.title-panel h1 {
+  font: 400 var(--s4)/.92 var(--display); margin: 0 0 1.2rem; letter-spacing: .005em;
+  color: var(--paper); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
+  text-shadow: 6px 6px 0 var(--ink);
+  max-width: 13ch;
 }
-/* chromatic split that tears every few seconds */
-.glitch::before, .glitch::after {
-  content: attr(data-text); position: absolute; inset: 0; pointer-events: none;
+.title-panel .sub {
+  font-size: var(--s1); line-height: 1.25; margin: 0 0 1.6rem; max-width: 30ch;
+  background: var(--paper); border: 3px solid var(--ink); padding: .6rem .9rem; display: inline-block;
 }
-.glitch::before { color: var(--pink); transform: translate(3px, 0); mix-blend-mode: screen; opacity: .85; animation: tear 4.2s infinite steps(1); }
-.glitch::after  { color: var(--volt); transform: translate(-3px, 0); mix-blend-mode: screen; opacity: .85; animation: tear 4.2s .08s infinite steps(1) reverse; }
-@keyframes tear {
-  0%, 86%, 100% { clip-path: inset(0 0 100% 0); }
-  87% { clip-path: inset(12% 0 70% 0); transform: translate(-8px, 0); }
-  89% { clip-path: inset(55% 0 20% 0); transform: translate(10px, 0); }
-  91% { clip-path: inset(30% 0 52% 0); transform: translate(-5px, 0); }
-  93% { clip-path: inset(80% 0 4% 0);  transform: translate(6px, 0); }
-}
-.hero-sub { font-size: var(--s1); line-height: 1.4; max-width: 30ch; margin: 0 0 2rem; color: var(--cream); }
-.hero-sub em { font-style: normal; color: var(--chrome); }
-.hero-note { margin: .2rem 0 0; font-size: var(--s-1); color: #8a8a99; max-width: 46ch; }
+.title-panel .burst { width: min(100%, 17rem); aspect-ratio: 1; justify-self: center; background: var(--red); color: var(--paper); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; transform: rotate(8deg); }
 
-/* ---------- arcade cabinet (the live demo) ---------- */
-.cabinet {
-  position: relative;
-  padding: 14px;
-  background: linear-gradient(145deg, #f2f2f8 0%, var(--chrome) 30%, #6d6d7d 55%, #e6e6ee 75%, #8c8c9c 100%);
-  border-radius: 22px 22px 8px 8px;
-  box-shadow: 10px 10px 0 var(--volt), 0 0 60px rgba(46,91,255,.35);
-  transform: rotate(1.5deg);
+.lockin { display: flex; flex-wrap: wrap; gap: .8rem; max-width: 34rem; }
+.lockin input {
+  flex: 1 1 13rem; min-width: 0;
+  font: 400 var(--s0) var(--hand); color: var(--ink);
+  background: var(--paper); border: var(--ink-w) solid var(--ink); padding: .75rem 1rem;
+  box-shadow: inset 3px 3px 0 rgba(0,0,0,.12);
 }
-.cab-marquee {
-  font: 700 var(--s-1) var(--pixel); text-align: center; color: var(--void);
-  background: var(--acid); padding: .45rem; margin-bottom: 10px; border-radius: 10px 10px 2px 2px;
-}
-.screen {
-  position: relative; overflow: hidden;
-  background: #020b02; border: 4px solid var(--void); border-radius: 10px;
-  padding: 1.1rem 1.1rem 1rem; min-height: 21rem;
-  font-family: var(--pixel); color: var(--acid);
-  box-shadow: inset 0 0 40px rgba(57,255,20,.18);
-}
-.screen::after { /* curved glass glare */
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(160deg, rgba(255,255,255,.09) 0%, transparent 35%);
-}
-.match-top { display: flex; justify-content: space-between; font-size: var(--s-1); color: var(--chrome); margin-bottom: .9rem; }
-.timer { color: var(--pink); }
-.problem { font-size: var(--s-1); color: var(--cream); margin-bottom: 1rem; }
-.player { margin-bottom: .9rem; }
-.player-row { display: flex; justify-content: space-between; font-size: var(--s-1); margin-bottom: .3rem; }
-.p2 .player-row { color: var(--pink); }
-.bar { height: 14px; border: 2px solid currentColor; padding: 2px; }
-.p2 .bar { color: var(--pink); }
-.bar-fill { height: 100%; width: 0; background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 8px); transition: width .35s steps(4); }
-.feed { list-style: none; margin: 1rem 0 0; padding: 0; font-size: var(--s-1); height: 5.6rem; overflow: hidden; display: flex; flex-direction: column-reverse; }
-.feed li { animation: feedIn .25s steps(3); color: var(--cream); }
-.feed li.bad { color: var(--pink); }
-.feed li.good { color: var(--acid); }
-@keyframes feedIn { from { transform: translateX(-12px); opacity: 0; } }
-.banner {
-  position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
-  background: rgba(0,0,0,.78); font: 700 var(--s2)/1.1 var(--pixel); color: var(--acid);
-  opacity: 0; pointer-events: none; transition: opacity .2s steps(2);
-}
-.banner.show { opacity: 1; }
-.banner small { display: block; font-size: var(--s0); color: var(--pink); margin-top: .5rem; }
-.cab-controls { display: flex; justify-content: center; gap: 18px; padding-top: 12px; }
-.cab-controls i { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--void); background: var(--pink); }
-.cab-controls i:nth-child(2) { background: var(--acid); }
-.cab-controls i:nth-child(3) { background: var(--volt); }
+.lockin input::placeholder { color: #6b6b6b; }
+.lockin input:focus-visible { outline: 4px solid var(--grape); outline-offset: 2px; }
+.form-msg { flex-basis: 100%; margin: 0; min-height: 1.4em; font-size: var(--s0); }
+.form-msg.ok { color: var(--ink); }
+.form-msg.err { color: var(--red); font-weight: 700; }
+.fine { font-size: var(--s-1); margin: .3rem 0 0; }
 
-/* ---------- stickers: drag them around ---------- */
-.sticker {
-  position: absolute; z-index: 20;
-  font: 700 var(--s-1) var(--pixel); color: var(--void);
-  padding: .5rem .8rem; border: 3px solid var(--void);
-  box-shadow: 4px 4px 0 var(--void);
-  cursor: grab; user-select: none; touch-action: none;
-  transform: rotate(var(--r, -6deg));
-  transition: box-shadow .1s;
+/* the 4-panel strip */
+.strip {
+  display: grid; grid-template-columns: 1fr 1.1fr 1fr 1.25fr; gap: 1.1rem;
+  margin-top: 1.4rem;
 }
-.sticker.dragging { cursor: grabbing; box-shadow: 10px 10px 0 var(--void); z-index: 30; }
-.s-acid  { background: var(--acid); }
-.s-pink  { background: var(--pink); }
-.s-cream { background: var(--cream); }
-.s-volt  { background: var(--volt); color: var(--cream); }
-.s-chrome { background: linear-gradient(135deg, #fff, var(--chrome) 45%, #fff 60%, #8c8c9c); }
+.strip .panel { min-height: 20rem; padding: 1rem; display: flex; flex-direction: column; }
+.strip .panel:nth-child(1) { transform: rotate(-1deg); }
+.strip .panel:nth-child(2) { transform: rotate(.8deg); }
+.strip .panel:nth-child(3) { transform: rotate(-.6deg); }
+.strip .panel:nth-child(4) { transform: rotate(1.2deg); }
+.box-cap {
+  align-self: flex-start;
+  font: 400 var(--s-1)/1.15 var(--hand); background: var(--sun);
+  border: 3px solid var(--ink); padding: .25rem .55rem; margin-bottom: .8rem;
+  position: relative; z-index: 2;
+}
+.scene { position: relative; flex: 1; display: grid; place-items: center; }
+.scene svg { width: 100%; max-width: 11rem; height: auto; overflow: visible; }
+.p-wa { background: #EDE5FF; }
+.p-wa .scene::before { /* speed lines of doom */
+  content: ""; position: absolute; inset: -1rem;
+  background: repeating-conic-gradient(from 0deg at 50% 55%, rgba(0,0,0,.09) 0 3deg, transparent 3deg 12deg);
+}
+.p-ac { background: var(--red); }
+.p-ac .scene::before {
+  content: ""; position: absolute; inset: -2rem;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, var(--sun) 0 8deg, transparent 8deg 20deg);
+  opacity: .9;
+}
+.p-ac .burst { position: relative; width: 100%; max-width: 15rem; aspect-ratio: 1; font-size: clamp(1.7rem, 2.6vw, 2.3rem); -webkit-text-stroke: 0; }
+.p-ac .burst small { display: block; font: 400 var(--s-1) var(--hand); margin-top: .3rem; }
+.problem-card {
+  border: 3px dashed var(--ink); padding: .8rem; background: #F3FBFF; font-size: var(--s-1); line-height: 1.25; text-align: center;
+  transform: rotate(-3deg);
+}
+.problem-card b { display: block; font: 400 var(--s0) var(--display); margin-bottom: .2rem; }
+.verdict { font: 400 var(--s1) var(--display); color: var(--red); -webkit-text-stroke: 1px var(--ink); text-align: center; margin-top: .4rem; }
+
+/* page-load: panels slam in like you're reading them */
+.slam { animation: slam .5s cubic-bezier(.2,1.5,.4,1) both; }
+.strip .slam:nth-child(1) { animation-delay: .35s; }
+.strip .slam:nth-child(2) { animation-delay: .75s; }
+.strip .slam:nth-child(3) { animation-delay: 1.15s; }
+.strip .slam:nth-child(4) { animation-delay: 1.6s; }
+@keyframes slam {
+  0% { opacity: 0; transform: scale(1.35) rotate(-6deg); }
+  70% { opacity: 1; }
+  100% { opacity: 1; }
+}
 
 /* ---------- ticker ---------- */
-.ticker {
-  overflow: hidden; border-block: 3px solid var(--void);
-  background: var(--acid); color: var(--void);
-  transform: rotate(-1.2deg) scale(1.02);
-}
-.ticker-track { display: flex; width: max-content; animation: scroll 32s linear infinite; }
-.ticker span { font: 700 var(--s1) var(--pixel); padding: .7rem 1.4rem; white-space: nowrap; }
-.ticker span::after { content: "✦"; margin-left: 2.8rem; color: var(--pink); }
+.ticker { background: var(--ink); color: var(--sun); overflow: hidden; transform: rotate(-1.5deg) scale(1.03); border-block: 4px solid var(--ink); }
+.ticker-track { display: flex; width: max-content; animation: scroll 30s linear infinite; }
+.ticker span { font: 400 var(--s1) var(--display); padding: .75rem 1.3rem .55rem; white-space: nowrap; }
+.ticker span:nth-child(3n+2) { color: var(--red); }
+.ticker span:nth-child(3n) { color: var(--paper); }
 @keyframes scroll { to { transform: translateX(-50%); } }
 
 /* ---------- sections ---------- */
-section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); }
-.h2 { font: 700 var(--s3)/1 var(--pixel); letter-spacing: -.03em; margin: 0 0 .9rem; max-width: 20ch; }
-.lede { font-size: var(--s1); line-height: 1.4; max-width: 40ch; margin: 0 0 2.6rem; color: var(--chrome); }
+section { padding: clamp(3.5rem, 8vw, 6.5rem) var(--gutter); }
+.lede { font-size: var(--s1); line-height: 1.25; max-width: 34ch; margin: -0.4rem 0 2.2rem; }
 
-/* mode select: arcade character-select screen */
-.modes { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 2rem; align-items: start; }
-.mode-list { display: grid; gap: .8rem; }
+/* modes: tabs are comic tabs, switching flips the page */
+.modes { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 2rem; align-items: start; perspective: 1400px; }
+.mode-list { display: grid; gap: .9rem; }
 .mode-btn {
-  display: flex; align-items: center; gap: .8rem; text-align: left;
-  font: 700 var(--s0) var(--pixel); color: var(--cream);
-  background: transparent; border: 3px solid #3a3a46; padding: 1rem; cursor: pointer;
+  font: 400 var(--s0)/1 var(--display); text-align: left; letter-spacing: .01em;
+  background: var(--paper); color: var(--ink); border: var(--ink-w) solid var(--ink);
+  padding: 1rem 1.1rem .85rem; cursor: pointer; box-shadow: 4px 4px 0 var(--ink);
+  transition: transform .1s;
 }
-.mode-btn::before { content: "▶"; color: var(--acid); visibility: hidden; }
-.mode-btn[aria-selected="true"] { border-color: var(--acid); background: rgba(57,255,20,.08); }
-.mode-btn[aria-selected="true"]::before { visibility: visible; animation: blink 1s steps(1) infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-.mode-btn:hover { border-color: var(--pink); }
-.mode-screen {
-  position: relative; min-height: 22rem; padding: clamp(1.4rem, 3vw, 2.4rem);
-  border: 3px solid var(--pink); background: #07020a;
-  box-shadow: -8px 8px 0 var(--pink);
+.mode-btn:hover { transform: rotate(-1.5deg); }
+.mode-btn[aria-selected="true"] { background: var(--grape); color: var(--paper); -webkit-text-stroke: 1px var(--ink); transform: translateX(10px) rotate(-1deg); }
+.mode-page { padding: clamp(1.4rem, 3vw, 2.4rem); min-height: 23rem; transform-origin: left center; }
+.mode-page.flip { animation: flip .55s cubic-bezier(.3,.7,.3,1); }
+@keyframes flip {
+  0% { transform: rotateY(0); }
+  45% { transform: rotateY(-88deg); filter: brightness(.7); }
+  55% { transform: rotateY(-88deg); filter: brightness(.7); }
+  100% { transform: rotateY(0); }
 }
-.mode-screen.switching { animation: rgbShift .28s steps(3); }
-@keyframes rgbShift {
-  0% { filter: none; transform: none; }
-  33% { filter: hue-rotate(90deg) saturate(3); transform: translateX(-6px) skewX(4deg); }
-  66% { filter: hue-rotate(-90deg); transform: translateX(6px) skewX(-3deg); }
-  100% { filter: none; transform: none; }
+.mode-page h3 { font: 400 var(--s2)/1 var(--display); margin: 0 0 .8rem; }
+.mode-page p { margin: 0 0 1rem; max-width: 44ch; }
+.mode-page ul { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .55rem; }
+.mode-page li { padding-left: 2rem; position: relative; }
+.mode-page li::before {
+  content: "★"; position: absolute; left: 0; top: -.05em;
+  font-size: 1.3em; color: var(--sun); -webkit-text-stroke: 1.5px var(--ink);
 }
-.mode-panel h3 { font: 700 var(--s2)/1.05 var(--pixel); margin: 0 0 1rem; color: var(--acid); }
-.mode-panel p { margin: 0 0 1rem; max-width: 46ch; }
-.mode-panel ul { margin: 1.2rem 0 0; padding: 0; list-style: none; display: grid; gap: .5rem; }
-.mode-panel li::before { content: "+ "; color: var(--pink); font-family: var(--pixel); }
-.mode-art { font: 400 var(--s-1)/1.25 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--volt); white-space: pre; margin: 1.6rem 0 0; overflow-x: auto; }
-.keys-hint { font-size: var(--s-1); color: #8a8a99; margin-top: 1rem; }
-kbd { font-family: var(--pixel); border: 2px solid #5a5a68; padding: 0 .35rem; }
+.mode-page .bubble { position: absolute; right: 1.4rem; bottom: 1.8rem; transform: rotate(4deg); max-width: 13rem; background: var(--sun); }
+.mode-page .bubble::before { border-top-color: var(--sun); }
+.hint { font-size: var(--s-1); margin-top: 1.2rem; }
+kbd { font: 400 var(--s-1) var(--hand); border: 2px solid var(--ink); border-bottom-width: 4px; padding: 0 .35rem; background: var(--paper); }
 
-/* steps: a real sequence, so numbers earn their place */
-.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; counter-reset: step; }
-.step {
-  counter-increment: step; position: relative;
-  padding: 1.6rem 1.4rem 1.8rem; border: 3px solid var(--cream); margin-left: -3px;
-  background: var(--void);
-}
-.step:nth-child(even) { transform: translateY(1.4rem); }
-.step::before {
-  content: counter(step); display: block;
-  font: 700 var(--s3)/1 var(--pixel); color: var(--pink); margin-bottom: .8rem;
-}
-.step h3 { font: 700 var(--s0)/1.2 var(--pixel); margin: 0 0 .5rem; color: var(--acid); }
-.step p { margin: 0; font-size: var(--s-1); color: var(--chrome); line-height: 1.5; }
+/* faq as a conversation */
+.chat { display: grid; gap: 1.4rem; max-width: 52rem; }
+.line { display: flex; gap: .9rem; align-items: flex-end; }
+.line.them { flex-direction: row-reverse; }
+.face { flex: 0 0 auto; width: 56px; height: 56px; }
+.line .bubble { max-width: min(36rem, 78%); text-align: left; border-radius: 26px; padding: 1rem 1.3rem; }
+.line .bubble::after { bottom: 14px; left: -18px; border: 9px solid transparent; border-right: 16px solid var(--ink); border-left: 0; }
+.line .bubble::before { bottom: 17px; left: -11px; border: 6px solid transparent; border-right: 11px solid var(--paper); border-left: 0; }
+.line.them .bubble { background: var(--sun); }
+.line.them .bubble::after { left: auto; right: -18px; border-right: 0; border-left: 16px solid var(--ink); }
+.line.them .bubble::before { left: auto; right: -11px; border-right: 0; border-left: 11px solid var(--sun); }
+.line.you .bubble { font-family: var(--display); font-size: var(--s0); letter-spacing: .01em; }
 
-/* faq */
-.faq { max-width: 46rem; }
-.faq details { border-bottom: 3px dotted #3a3a46; }
-.faq summary {
-  list-style: none; cursor: pointer; padding: 1.2rem 0;
-  font: 700 var(--s0) var(--pixel); display: flex; justify-content: space-between; gap: 1rem;
+/* finale */
+.finale { padding-bottom: clamp(4rem, 9vw, 7rem); }
+.finale .panel { padding: clamp(1.6rem, 4vw, 3rem); background: var(--grape); color: var(--paper); }
+.finale .panel::before { /* speed lines */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(100deg, rgba(255,255,255,.07) 0 4px, transparent 4px 26px);
 }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: "+"; color: var(--acid); }
-.faq details[open] summary::after { content: "−"; color: var(--pink); }
-.faq details p { margin: 0 0 1.3rem; max-width: 60ch; color: var(--chrome); }
-
-/* final cta */
-.coin { text-align: left; border-top: 3px solid var(--volt); position: relative; overflow: hidden; }
-.coin-title { font: 700 clamp(2.4rem, 9vw, 7rem)/.9 var(--pixel); letter-spacing: -.05em; margin: 0 0 1.4rem; color: var(--acid); }
-.coin-title .blink { animation: blink 1.1s steps(1) infinite; color: var(--pink); }
-.coin p { font-size: var(--s1); max-width: 34ch; color: var(--cream); margin: 0 0 2rem; }
+.finale h2 {
+  position: relative; font: 400 var(--s4)/.92 var(--display); margin: 0 0 1rem; max-width: 12ch;
+  color: var(--sun); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink);
+}
+.finale p { position: relative; font-size: var(--s1); max-width: 32ch; margin: 0 0 1.6rem; }
+.finale .lockin { position: relative; }
+.finale .form-msg.ok { color: var(--sun); }
+.finale .form-msg.err { color: var(--sun); }
+.tbc {
+  position: absolute; right: clamp(1rem, 4vw, 3rem); bottom: clamp(1rem, 3vw, 2rem);
+  display: flex; align-items: center;
+  font: 400 var(--s0)/1 var(--display); color: var(--ink);
+  filter: drop-shadow(4px 4px 0 var(--ink));
+}
+.tbc span { background: var(--paper); padding: .7rem .4rem .55rem 1.1rem; }
+.tbc::after { content: ""; width: 0; height: 0; border-top: 1.35rem solid transparent; border-bottom: 1.35rem solid transparent; border-left: 1.6rem solid var(--paper); }
 
 footer {
-  padding: 2rem var(--gutter) 3rem; display: flex; flex-wrap: wrap; gap: 1rem 2rem;
-  justify-content: space-between; font-size: var(--s-1); color: #8a8a99;
-  border-top: 2px solid #1d1d24;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem 2rem;
+  padding: 1.4rem var(--gutter) 2rem; background: var(--paper); border-top: var(--ink-w) solid var(--ink);
+  font-size: var(--s-1);
 }
 
-/* overlays */
-#fx { position: fixed; inset: 0; pointer-events: none; z-index: 80; }
-.toast {
-  position: fixed; left: 50%; bottom: 1.6rem; z-index: 95;
-  transform: translate(-50%, 200%); transition: transform .3s cubic-bezier(.2,1.6,.4,1);
-  font: 700 var(--s0) var(--pixel); background: var(--acid); color: var(--void);
-  border: 3px solid var(--void); box-shadow: 6px 6px 0 var(--pink); padding: .8rem 1.2rem;
+/* click sound effects */
+.sfx {
+  position: fixed; z-index: 60; pointer-events: none;
+  font: 400 2.2rem/1 var(--display); color: var(--sun); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill;
+  text-shadow: 4px 4px 0 var(--ink);
+  animation: sfx .7s cubic-bezier(.2,1.4,.4,1) forwards;
 }
-.toast.show { transform: translate(-50%, 0); }
-body.god { filter: invert(1) hue-rotate(180deg); }
+@keyframes sfx {
+  0% { transform: translate(-50%, -50%) scale(.2) rotate(var(--r)); opacity: 1; }
+  60% { transform: translate(-50%, -80%) scale(1.15) rotate(var(--r)); opacity: 1; }
+  100% { transform: translate(-50%, -110%) scale(1) rotate(var(--r)); opacity: 0; }
+}
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- responsive ---------- */
-@media (max-width: 900px) {
-  .hero { grid-template-columns: 1fr; min-height: 0; }
-  .cabinet { transform: none; max-width: 30rem; }
+@media (max-width: 980px) {
+  .strip { grid-template-columns: 1fr 1fr; }
+  .title-panel { grid-template-columns: 1fr; }
+  .title-panel .burst { display: none; }
   .modes { grid-template-columns: 1fr; }
   .mode-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .mode-btn { font-size: var(--s-1); padding: .8rem .6rem; }
-  .steps { grid-template-columns: 1fr 1fr; }
-  .step:nth-child(even) { transform: none; }
-  .step { margin: -3px 0 0 -3px; }
-  .aura-label { display: none; }
+  .mode-btn { font-size: var(--s-1); text-align: center; }
+  .mode-btn[aria-selected="true"] { transform: translateY(-4px) rotate(-1deg); }
+  .mode-page .bubble { position: static; display: inline-block; margin-top: 1.4rem; }
 }
 @media (max-width: 560px) {
-  .sticker { display: none; }
-  .sticker.keep { display: block; top: auto !important; bottom: 1.5rem; right: 1.2rem !important; }
-  .steps { grid-template-columns: 1fr; }
+  .strip { grid-template-columns: 1fr; }
+  .strip .panel { min-height: 16rem; }
   .mode-list { grid-template-columns: 1fr; }
-  .top .btn-sm { display: none; }
+  .tbc { position: static; margin-top: 1.6rem; }
+  .line .bubble { max-width: 100%; }
+  .face { width: 44px; height: 44px; }
 }
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
-  .boot { display: none; }
 }
 </style>
 </head>
 <body>
 
-<div class="boot" aria-hidden="true"><span class="boot-text">insert coin_</span></div>
-<div class="crt" aria-hidden="true"></div>
-<canvas id="fx" aria-hidden="true"></canvas>
-
 <header class="top">
-  <a class="logo" href="#top">code<span>circle</span></a>
-  <div class="aura" aria-hidden="true">
-    <span class="aura-label">aura</span>
-    <div class="aura-bar"><div class="aura-fill" id="auraFill"></div></div>
-  </div>
+  <a class="logo" href="#top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1l4 9 10-3-6 9 7 7-10 0-5 9-5-9-10 0 7-7-6-9 10 3z" fill="#FFE14D" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg>
+    CodeCircle
+  </a>
   <a class="btn btn-sm" href="#join">Lock in</a>
 </header>
 
 <main id="top">
 
-<!-- ================= HERO ================= -->
+<!-- ===================== HERO ===================== -->
 <section class="hero" aria-labelledby="heroTitle">
-  <div>
-    <h1 id="heroTitle" class="glitch" data-text="your rizz is mid. your DSA doesn't have to be.">your rizz is mid. your DSA doesn't have to be.</h1>
-    <p class="hero-sub">1v1 your friends on Codeforces problems, live. First Accepted takes the aura. <em>Losing is just a skill issue (temporary).</em></p>
-
-    <form class="lockin" id="heroForm" novalidate>
-      <label class="sr-only" for="heroEmail">Email</label>
-      <input id="heroEmail" type="email" name="email" placeholder="your@email.fr" autocomplete="email" required>
-      <button class="btn" type="submit">Lock in</button>
-      <p class="form-msg" role="status" aria-live="polite"></p>
-    </form>
-    <p class="hero-note">Waitlist is open. No spam, no cap. We email you once, when the beta drops.</p>
+  <div class="panel title-panel slam">
+    <div>
+      <h1 id="heroTitle">1v1 the homies in DSA. winner takes the aura.</h1>
+      <p class="sub">Make a room, drop a Codeforces problem nobody's solved, race to Accepted. Losing is a skill issue (temporary).</p>
+      <form class="lockin" novalidate>
+        <label class="sr-only" for="heroEmail">Email</label>
+        <input id="heroEmail" type="email" placeholder="your@email.fr" autocomplete="email" required>
+        <button class="btn" type="submit">Lock in</button>
+        <p class="form-msg" role="status" aria-live="polite"></p>
+      </form>
+      <p class="fine">Waitlist is open. One email when the beta drops. No spam, no cap.</p>
+    </div>
+    <div class="burst" aria-hidden="true">free<br>aura<br>inside</div>
   </div>
 
-  <div class="cabinet" aria-label="Demo match playing on loop">
-    <div class="cab-marquee">demo match, not real players</div>
-    <div class="screen">
-      <div class="match-top"><span>room K7PX3M</span><span class="timer" id="timer">29:59</span></div>
-      <div class="problem" id="problem">problem: Two Pointers Moment (1400)</div>
-
-      <div class="player p1">
-        <div class="player-row"><span>you</span><span id="p1t">0/12</span></div>
-        <div class="bar"><div class="bar-fill" id="p1b"></div></div>
+  <!-- the story of one round, as a comic -->
+  <ol class="strip" aria-label="How a round goes, as a 4-panel comic" style="list-style:none;padding:0;">
+    <li class="panel slam">
+      <span class="box-cap">The group chat, 11:47 pm</span>
+      <div class="scene">
+        <div class="bubble">bet. 1v1 me. room code K7PX3M</div>
       </div>
-      <div class="player p2">
-        <div class="player-row"><span>xX_dp_demon_Xx</span><span id="p2t">0/12</span></div>
-        <div class="bar"><div class="bar-fill" id="p2b"></div></div>
+      <div class="scene" aria-hidden="true">
+        <svg viewBox="0 0 120 90"><ellipse cx="60" cy="60" rx="44" ry="30" fill="#FFE14D" stroke="#000" stroke-width="4"/><circle cx="46" cy="55" r="5"/><circle cx="74" cy="55" r="5"/><path d="M44 70 q16 10 32 0" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"/><path d="M38 44 l14 4 M82 44 l-14 4" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
       </div>
-
-      <ul class="feed" id="feed" aria-live="off"></ul>
-      <div class="banner" id="banner" aria-hidden="true"></div>
-    </div>
-    <div class="cab-controls" aria-hidden="true"><i></i><i></i><i></i></div>
-  </div>
-
-  <!-- stickers: decorative, draggable -->
-  <span class="sticker s-pink keep" style="--r:-8deg; top:6%; right:42%;" aria-hidden="true">no cap</span>
-  <span class="sticker s-acid" style="--r:7deg; bottom:2%; left:22%;" aria-hidden="true">+1000 aura</span>
-  <span class="sticker s-chrome" style="--r:-4deg; bottom:4%; left:38%;" aria-hidden="true">it's giving O(n log n)</span>
-  <span class="sticker s-volt" style="--r:10deg; top:12%; right:3%;" aria-hidden="true">skill issue</span>
-  <span class="sticker s-cream" style="--r:-12deg; top:52%; right:44%;" aria-hidden="true">drag me bestie</span>
-</section>
-
-<div class="ticker" aria-hidden="true">
-  <div class="ticker-track" id="tickerTrack">
-    <span>WA on test 4 💀</span><span>ACCEPTED, she ate</span><span>+24 aura</span><span>that greedy was goated</span><span>rating −12, we don't talk about it</span><span>main character energy</span><span>TLE? touch grass, then optimize</span><span>lowkey cooked, highkey learning</span>
-  </div>
-</div>
-
-<!-- ================= MODES ================= -->
-<section aria-labelledby="modesTitle">
-  <h2 class="h2" id="modesTitle">select your mode</h2>
-  <p class="lede">Three ways to farm aura. Pick one, no wrong answers (except not picking).</p>
-
-  <div class="modes">
-    <div class="mode-list" role="tablist" aria-label="Game modes">
-      <button class="mode-btn" role="tab" id="tab-battle" aria-controls="panel" aria-selected="true">Friend battle</button>
-      <button class="mode-btn" role="tab" id="tab-ranked" aria-controls="panel" aria-selected="false" tabindex="-1">Ranked 1v1</button>
-      <button class="mode-btn" role="tab" id="tab-study" aria-controls="panel" aria-selected="false" tabindex="-1">Study room</button>
-    </div>
-
-    <div class="mode-screen" id="panel" role="tabpanel" aria-labelledby="tab-battle" tabindex="0">
-      <div class="mode-panel" id="panelBody"></div>
-    </div>
-  </div>
-  <p class="keys-hint">Pro gamer move: use <kbd>←</kbd> <kbd>→</kbd> to switch modes.</p>
-</section>
-
-<!-- ================= HOW A ROUND GOES ================= -->
-<section aria-labelledby="stepsTitle">
-  <h2 class="h2" id="stepsTitle">how a round goes</h2>
-  <p class="lede">From "bet, 1v1 me" to bragging rights in four moves.</p>
-  <ol class="steps" role="list">
-    <li class="step"><h3>Make a room</h3><p>Pick a rating range and a timer. You get a 6-letter code. That's the whole setup.</p></li>
-    <li class="step"><h3>Send the code</h3><p>Drop it in the group chat. Up to 8 people can pull up.</p></li>
-    <li class="step"><h3>Problem drops</h3><p>We pick a Codeforces problem nobody in the room has solved. No "I've seen this one" excuses.</p></li>
-    <li class="step"><h3>First AC wins</h3><p>Solve it on Codeforces. Every verdict shows up live in the room. Winner takes the aura and the rating.</p></li>
+    </li>
+    <li class="panel slam">
+      <span class="box-cap">The problem drops. Nobody's seen it.</span>
+      <div class="scene">
+        <div class="problem-card"><b>Problem 1520B</b>Rating 1400, 30 min on the clock<br>(picked so nobody in the room has solved it)</div>
+      </div>
+    </li>
+    <li class="panel slam p-wa">
+      <span class="box-cap">Minute 17</span>
+      <div class="scene" aria-hidden="true">
+        <svg viewBox="0 0 120 100"><ellipse cx="60" cy="62" rx="42" ry="32" fill="#7FE3FF" stroke="#000" stroke-width="4"/><path d="M42 54 l10 6 M42 60 l10 -6 M68 54 l10 6 M68 60 l10 -6" stroke="#000" stroke-width="4" stroke-linecap="round"/><path d="M46 80 q14 -9 28 0" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"/><path d="M100 30 q6 10 0 16 q-6 -6 0 -16z" fill="#fff" stroke="#000" stroke-width="3"/><path d="M14 40 q5 9 0 14 q-5 -5 0 -14z" fill="#fff" stroke="#000" stroke-width="3"/></svg>
+      </div>
+      <p class="verdict">WA on test 4 💀</p>
+    </li>
+    <li class="panel slam p-ac">
+      <span class="box-cap">Minute 23</span>
+      <div class="scene">
+        <div class="burst">accepted!!<small>+24 aura, first AC wins</small></div>
+      </div>
+    </li>
   </ol>
 </section>
 
-<!-- ================= FAQ ================= -->
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track" id="ticker">
+    <span>sheesh</span><span>WA on test 4 💀</span><span>she ate</span><span>it's giving O(n log n)</span><span>lowkey cooked</span><span>main character energy</span><span>touch grass after</span><span>that greedy was goated</span><span>rating −12, we move</span>
+  </div>
+</div>
+
+<!-- ===================== MODES ===================== -->
+<section aria-labelledby="modesTitle">
+  <h2 class="caption" id="modesTitle">Meanwhile, three ways to farm aura...</h2>
+  <p class="lede">Pick your era. Switch anytime.</p>
+  <div class="modes">
+    <div class="mode-list" role="tablist" aria-label="Modes">
+      <button class="mode-btn" role="tab" id="tab-battle" aria-controls="modePage" aria-selected="true">Friend battle</button>
+      <button class="mode-btn" role="tab" id="tab-ranked" aria-controls="modePage" aria-selected="false" tabindex="-1">Ranked 1v1</button>
+      <button class="mode-btn" role="tab" id="tab-study" aria-controls="modePage" aria-selected="false" tabindex="-1">Study room</button>
+    </div>
+    <div class="panel mode-page" id="modePage" role="tabpanel" aria-labelledby="tab-battle" tabindex="0"></div>
+  </div>
+  <p class="hint">Use <kbd>←</kbd> <kbd>→</kbd> to flip pages.</p>
+</section>
+
+<!-- ===================== FAQ ===================== -->
 <section aria-labelledby="faqTitle">
-  <h2 class="h2" id="faqTitle">sus questions, answered</h2>
-  <div class="faq">
-    <details>
-      <summary>Is it free?</summary>
-      <p>Yes. Free while in beta, and battles with friends stay free. We're not about to paywall your aura.</p>
-    </details>
-    <details>
-      <summary>Does it work with LeetCode?</summary>
-      <p>Not right now. Battles use Codeforces problems, because Codeforces has an official API we can use to see your verdicts. You solve on Codeforces as usual; CodeCircle runs the room, timer and leaderboard.</p>
-    </details>
-    <details>
-      <summary>How do you know it's really my account?</summary>
-      <p>When you link your handle, you submit code that fails to compile to one specific problem. Only the account owner can do that, so nobody can farm wins on your name.</p>
-    </details>
-    <details>
-      <summary>I'm lowkey bad at DSA. Will I get cooked?</summary>
-      <p>Ranked matches you with people near your rating, and study rooms have a shared editor and whiteboard so the homie can explain DP without a crashout. Everyone starts somewhere.</p>
-    </details>
-    <details>
-      <summary>Can I lose rating?</summary>
-      <p>In ranked, yes. That's what makes the wins hit. Friend battles don't touch your rating, so go wild.</p>
-    </details>
+  <h2 class="caption" id="faqTitle">Later, someone asks the sus questions...</h2>
+  <div class="chat">
+    <div class="line you">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
+      <p class="bubble">is it free tho?</p>
+    </div>
+    <div class="line them">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
+      <p class="bubble">Yes. Free in beta, and battles with friends stay free. We're not paywalling your aura.</p>
+    </div>
+    <div class="line you">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
+      <p class="bubble">does it work with leetcode?</p>
+    </div>
+    <div class="line them">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
+      <p class="bubble">Not right now. Battles use Codeforces problems because Codeforces has an official API that shows us your verdicts. You solve on Codeforces like always; we run the room, the timer and the leaderboard.</p>
+    </div>
+    <div class="line you">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
+      <p class="bubble">what if someone uses my handle to farm wins</p>
+    </div>
+    <div class="line them">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
+      <p class="bubble">Can't happen. To link a handle you submit code that fails to compile to one specific problem, and only the account owner can do that.</p>
+    </div>
+    <div class="line you">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
+      <p class="bubble">i'm lowkey bad at DSA. will i get cooked?</p>
+    </div>
+    <div class="line them">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
+      <p class="bubble">Ranked matches you with people near your rating, and friend battles don't touch your rating at all. Study rooms are there for when the homie needs to explain DP without a crashout.</p>
+    </div>
   </div>
 </section>
 
-<!-- ================= FINAL CTA ================= -->
-<section class="coin" id="join" aria-labelledby="coinTitle">
-  <h2 class="coin-title" id="coinTitle">insert coin<span class="blink">_</span></h2>
-  <p>Get on the waitlist and be first in line when battles go live. Main character behavior.</p>
-  <form class="lockin" id="footForm" novalidate>
-    <label class="sr-only" for="footEmail">Email</label>
-    <input id="footEmail" type="email" name="email" placeholder="your@email.fr" autocomplete="email" required>
-    <button class="btn" type="submit">Lock in</button>
-    <p class="form-msg" role="status" aria-live="polite"></p>
-  </form>
+<!-- ===================== FINALE ===================== -->
+<section class="finale" id="join" aria-labelledby="finaleTitle">
+  <div class="panel">
+    <h2 id="finaleTitle">your arc starts here.</h2>
+    <p>Join the waitlist and be first in when battles go live. Main character behavior, honestly.</p>
+    <form class="lockin" novalidate>
+      <label class="sr-only" for="footEmail">Email</label>
+      <input id="footEmail" type="email" placeholder="your@email.fr" autocomplete="email" required>
+      <button class="btn" type="submit">Lock in</button>
+      <p class="form-msg" role="status" aria-live="polite"></p>
+    </form>
+    <div class="tbc" aria-hidden="true"><span>To be continued</span></div>
+  </div>
 </section>
 
 </main>
 
 <footer>
-  <span>© 2026 CodeCircle. Built by a competitive programmer, for the squad.</span>
+  <span>© 2026 CodeCircle. Made by a competitive programmer, for the group chat.</span>
   <span>Problems via the <a href="https://codeforces.com/apiHelp">Codeforces API</a>. Not affiliated with Codeforces, fr.</span>
 </footer>
-
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (() => {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s, r = document) => r.querySelector(s);
 
-  /* ---------- boot ---------- */
-  const boot = $(".boot");
-  setTimeout(() => boot.classList.add("done"), reduced ? 0 : 950);
-
-  /* ---------- toast ---------- */
-  const toastEl = $("#toast");
-  let toastTimer;
-  function toast(msg) {
-    toastEl.textContent = msg;
-    toastEl.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
-  }
-
-  /* ---------- aura meter = scroll progress ---------- */
-  const auraFill = $("#auraFill");
-  let maxed = false;
-  function onScroll() {
-    const h = document.documentElement;
-    const p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight);
-    auraFill.style.width = (p * 100).toFixed(1) + "%";
-    if (p > .985 && !maxed) { maxed = true; toast("aura maxed. you read the whole thing, W."); }
-  }
-  addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
-
-  /* ---------- fx canvas: cursor trail + confetti ---------- */
-  const cv = $("#fx"), ctx = cv.getContext("2d");
-  let parts = [], raf = 0;
-  function size() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); }
-  size(); addEventListener("resize", size);
-  const COLORS = ["#39FF14", "#FF2E88", "#2E5BFF", "#FFF6D6"];
-  function tick() {
-    ctx.clearRect(0, 0, innerWidth, innerHeight);
-    parts = parts.filter(p => p.life > 0);
-    for (const p of parts) {
-      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life -= 1;
-      ctx.globalAlpha = Math.max(0, p.life / p.max);
-      ctx.fillStyle = p.c;
-      ctx.fillRect(Math.round(p.x / 4) * 4, Math.round(p.y / 4) * 4, p.s, p.s); // snap to a 4px grid: pixel look
-    }
-    ctx.globalAlpha = 1;
-    raf = parts.length ? requestAnimationFrame(tick) : 0;
-  }
-  function spawn(p) { parts.push(p); if (!raf) raf = requestAnimationFrame(tick); }
-
-  if (!reduced && matchMedia("(pointer: fine)").matches) {
-    let last = 0;
-    addEventListener("pointermove", e => {
-      const now = performance.now();
-      if (now - last < 28) return;
-      last = now;
-      spawn({ x: e.clientX, y: e.clientY, vx: 0, vy: .25, g: 0, s: 6, c: COLORS[(now / 90 | 0) % 2], life: 22, max: 22 });
-    });
-  }
-  function confetti(x, y) {
+  /* ---------- sound-effect words: click anywhere that isn't a control ---------- */
+  const WORDS = ["BONK!", "SHEESH!", "W!", "POW!", "NO CAP!", "SLAY!", "AURA+", "BUSSIN!", "YEET!", "FR FR!"];
+  function sfx(x, y, word) {
     if (reduced) return;
-    for (let i = 0; i < 90; i++) {
-      const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 7;
-      spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, g: .22, s: 4 + (Math.random() * 3 | 0) * 4,
-              c: COLORS[i % 4], life: 70 + Math.random() * 30 | 0, max: 100 });
-    }
+    const el = document.createElement("span");
+    el.className = "sfx";
+    el.textContent = word || WORDS[Math.random() * WORDS.length | 0];
+    el.style.left = x + "px"; el.style.top = y + "px";
+    el.style.setProperty("--r", (Math.random() * 30 - 15).toFixed(0) + "deg");
+    el.setAttribute("aria-hidden", "true");
+    document.body.append(el);
+    el.addEventListener("animationend", () => el.remove());
   }
+  addEventListener("pointerdown", e => {
+    if (e.target.closest("a, button, input, label, [role=tab]")) return;
+    sfx(e.clientX, e.clientY);
+  });
 
-  /* ---------- waitlist forms ----------
-     No backend yet: saves locally. To go live, POST the email to the
-     core-api waitlist endpoint inside submit() instead of localStorage. */
+  /* ---------- waitlist ----------
+     No backend yet: emails are kept in this browser only. To go live,
+     POST the email to the core-api waitlist endpoint inside the submit handler. */
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  function wire(form) {
+  document.querySelectorAll(".lockin").forEach(form => {
     const input = form.querySelector("input"), msg = form.querySelector(".form-msg"), btn = form.querySelector("button");
     form.addEventListener("submit", e => {
       e.preventDefault();
@@ -580,160 +520,70 @@ body.god { filter: invert(1) hue-rotate(180deg); }
       const already = list.includes(email);
       if (!already) { list.push(email); localStorage.setItem("cc-waitlist", JSON.stringify(list)); }
       msg.className = "form-msg ok";
-      msg.textContent = already ? "You're already locked in. Patience is also aura." : "Locked in. +1000 aura. We'll email you when the beta drops.";
-      btn.textContent = "Locked in";
-      const r = btn.getBoundingClientRect();
-      confetti(r.left + r.width / 2, r.top + r.height / 2);
+      msg.textContent = already ? "You're already locked in. Patience is also aura." : "Locked in! +1000 aura. We'll email you when the beta drops.";
+      btn.textContent = "Locked in!";
       input.value = "";
+      const r = btn.getBoundingClientRect();
+      sfx(r.left + r.width / 2, r.top - 10, "LOCKED IN!");
+      if (!reduced) {
+        document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake");
+      }
     });
-  }
-  document.querySelectorAll(".lockin").forEach(wire);
-
-  /* ---------- draggable stickers ---------- */
-  document.querySelectorAll(".sticker").forEach(st => {
-    let sx, sy, ox, oy;
-    st.addEventListener("pointerdown", e => {
-      st.setPointerCapture(e.pointerId);
-      st.classList.add("dragging");
-      const parent = st.offsetParent.getBoundingClientRect(), r = st.getBoundingClientRect();
-      // switch to top/left positioning so dragging is predictable
-      st.style.left = (r.left - parent.left) + "px"; st.style.top = (r.top - parent.top) + "px";
-      st.style.right = "auto"; st.style.bottom = "auto";
-      sx = e.clientX; sy = e.clientY; ox = parseFloat(st.style.left); oy = parseFloat(st.style.top);
-    });
-    st.addEventListener("pointermove", e => {
-      if (!st.classList.contains("dragging")) return;
-      st.style.left = ox + e.clientX - sx + "px";
-      st.style.top = oy + e.clientY - sy + "px";
-      st.style.setProperty("--r", ((e.clientX - sx) / 18).toFixed(1) + "deg");
-    });
-    const drop = () => st.classList.remove("dragging");
-    st.addEventListener("pointerup", drop);
-    st.addEventListener("pointercancel", drop);
   });
 
-  /* ---------- the demo match ---------- */
-  const PROBLEMS = [
-    ["Two Pointers Moment", 1400], ["Greedy But Make It Hard", 1600],
-    ["Binary Search On Vibes", 1500], ["DP Era", 1800], ["Graph Gaslighting", 1700]
-  ];
-  const TESTS = 12;
-  const feed = $("#feed"), banner = $("#banner"), timerEl = $("#timer");
-  const p1 = { t: $("#p1t"), b: $("#p1b"), passed: 0 }, p2 = { t: $("#p2t"), b: $("#p2b"), passed: 0 };
-  let secs = 30 * 60, round = 0, timers = [];
-
-  function log(text, cls = "") {
-    const li = document.createElement("li");
-    li.textContent = text; if (cls) li.className = cls;
-    feed.prepend(li);
-    while (feed.children.length > 4) feed.lastChild.remove();
-  }
-  function setP(p, n) { p.passed = n; p.t.textContent = n + "/" + TESTS; p.b.style.width = (n / TESTS * 100) + "%"; }
-  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
-
-  setInterval(() => {
-    secs = Math.max(0, secs - 7);
-    timerEl.textContent = String(secs / 60 | 0).padStart(2, "0") + ":" + String(secs % 60).padStart(2, "0");
-  }, 1000);
-
-  function playRound() {
-    timers.forEach(clearTimeout); timers = [];
-    const [name, rating] = PROBLEMS[round++ % PROBLEMS.length];
-    $("#problem").textContent = `problem: ${name} (${rating})`;
-    banner.classList.remove("show");
-    feed.innerHTML = ""; setP(p1, 0); setP(p2, 0); secs = 30 * 60;
-
-    const youWin = round % 2 === 1;
-    const script = youWin ? [
-      [900,  () => log("match started. gl, no excuses")],
-      [2200, () => { setP(p2, 4); log("xX_dp_demon_Xx: WA on test 5", "bad"); }],
-      [3600, () => { setP(p1, 7); log("you: WA on test 8 💀", "bad"); }],
-      [5200, () => { setP(p2, 9); log("xX_dp_demon_Xx: TLE on test 10", "bad"); }],
-      [6800, () => { setP(p1, 12); log("you: ACCEPTED", "good"); }],
-      [7300, () => { banner.innerHTML = "W secured<small>+24 aura, rating 1503 → 1527</small>"; banner.classList.add("show"); }],
-    ] : [
-      [900,  () => log("match started. gl, no excuses")],
-      [2400, () => { setP(p1, 3); log("you: WA on test 4 💀", "bad"); }],
-      [3900, () => { setP(p2, 8); log("xX_dp_demon_Xx: WA on test 9", "bad"); }],
-      [5400, () => { setP(p1, 10); log("you: TLE on test 11, so close", "bad"); }],
-      [6600, () => { setP(p2, 12); log("xX_dp_demon_Xx: ACCEPTED", "good"); }],
-      [7100, () => { banner.innerHTML = "L, but it's lore<small>−9 aura. rematch?</small>"; banner.classList.add("show"); }],
-    ];
-    script.forEach(([ms, fn]) => later(ms, fn));
-    later(10500, playRound);
-  }
-  if (reduced) {
-    setP(p1, 12); setP(p2, 9);
-    log("you: ACCEPTED", "good"); log("xX_dp_demon_Xx: TLE on test 10", "bad");
-  } else {
-    setTimeout(playRound, 1000);
-  }
-
-  /* ---------- mode select ---------- */
+  /* ---------- modes: page flip ---------- */
   const MODES = {
     battle: {
       title: "Friend battle",
-      body: "Pull up with the squad. Make a room, send the code, and everyone gets the same unsolved Codeforces problem. The group chat finally has receipts.",
-      perks: ["Up to 8 players per room", "Problem nobody in the room has solved", "Live verdicts: every WA, everyone sees it", "Doesn't touch your rating, so go feral"],
-      art: "  ┌──────┐   ┌──────┐   ┌──────┐\n  │ you  │ vs│ bro  │ vs│ bro2 │\n  └──┬───┘   └──┬───┘   └──┬───┘\n     └─────► [ 1600 ] ◄────┘\n           first AC = W"
+      body: "Pull up with the squad. Make a room, send the code, and everyone gets the same Codeforces problem nobody has solved. The group chat finally gets receipts.",
+      perks: ["Up to 8 players per room", "Every WA shows up live for everyone", "Doesn't touch your rating, so go feral"],
+      bubble: "ratio'd my roommate in 14 min"
     },
     ranked: {
       title: "Ranked 1v1",
-      body: "Hit queue and we match you with someone near your rating. Win and your rating goes up, lose and it's character development. No smurfing, we see you.",
-      perks: ["Matched by rating; the range widens the longer you wait", "Elo-style rating: beating stronger players pays more", "Global, friends and college leaderboards", "Ranks from Bronze to Diamond"],
-      art: "  queue ▓▓▓▓▓▓▓▓░░░░  searching…\n  you  1503  ◄── ±50 ──►  1521 them\n\n  ★ BRONZE ★ SILVER ★ GOLD ★ DIAMOND"
+      body: "Hit queue and get matched with someone near your rating. Win and you climb. Lose and it's character development.",
+      perks: ["Matched by rating; the range widens the longer you wait", "Beating stronger players pays more", "Global, friends and college leaderboards"],
+      bubble: "bronze to gold arc loading..."
     },
     study: {
       title: "Study room",
-      body: "Same room, no pressure. One shared code editor everyone types in live, a Run button, and an infinite whiteboard to draw the DP table until it clicks.",
-      perks: ["Shared live editor with everyone's cursors", "Run code in Java, C++ or Python", "Infinite whiteboard for trees, graphs and DP tables", "Host can lock the board to teach"],
-      art: "  ┌─ editor ─────────┐ ┌─ board ──────┐\n  │ dp[i] = max(...) │ │   (1)        │\n  │ ▌priya           │ │  /   \\       │\n  └──────────────────┘ │(2)   (3)     │\n   ▶ run: 4  12ms      └──────────────┘"
+      body: "Same room, zero pressure. One shared code editor everyone types in live, a Run button, and an infinite whiteboard to draw the DP table until it clicks.",
+      perks: ["Shared live editor with everyone's cursors", "Run Java, C++ or Python right there", "Infinite whiteboard; the host can lock it to teach"],
+      bubble: "ohhh so THAT'S memoization"
     }
   };
   const tabs = [...document.querySelectorAll(".mode-btn")];
-  const panel = $("#panel"), body = $("#panelBody");
+  const page = $("#modePage");
   function render(key) {
     const m = MODES[key];
-    body.innerHTML = "";
+    page.innerHTML = "";
     const h = document.createElement("h3"); h.textContent = m.title;
     const p = document.createElement("p"); p.textContent = m.body;
     const ul = document.createElement("ul");
     m.perks.forEach(t => { const li = document.createElement("li"); li.textContent = t; ul.append(li); });
-    const art = document.createElement("pre"); art.className = "mode-art"; art.setAttribute("aria-hidden", "true"); art.textContent = m.art;
-    body.append(h, p, ul, art);
+    const b = document.createElement("div"); b.className = "bubble right"; b.textContent = m.bubble; b.setAttribute("aria-hidden", "true");
+    page.append(h, p, ul, b);
   }
   function select(i, focus) {
+    const key = tabs[i].id.replace("tab-", "");
     tabs.forEach((t, j) => { t.setAttribute("aria-selected", j === i); t.tabIndex = j === i ? 0 : -1; });
-    panel.setAttribute("aria-labelledby", tabs[i].id);
-    panel.classList.remove("switching"); void panel.offsetWidth; panel.classList.add("switching");
-    render(tabs[i].id.replace("tab-", ""));
+    page.setAttribute("aria-labelledby", tabs[i].id);
     if (focus) tabs[i].focus();
+    if (reduced) { render(key); return; }
+    page.classList.remove("flip"); void page.offsetWidth; page.classList.add("flip");
+    setTimeout(() => render(key), 250); // swap content while the page is edge-on
   }
   tabs.forEach((t, i) => {
     t.addEventListener("click", () => select(i));
     t.addEventListener("keydown", e => {
-      const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (k) { e.preventDefault(); select((i + k + tabs.length) % tabs.length, true); }
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (d) { e.preventDefault(); select((i + d + tabs.length) % tabs.length, true); }
     });
   });
   render("battle");
 
-  /* ---------- konami code: god mode ---------- */
-  const KONAMI = ["ArrowUp","ArrowUp","ArrowDown","ArrowDown","ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"];
-  let k = 0;
-  addEventListener("keydown", e => {
-    k = (e.key === KONAMI[k] || e.key.toLowerCase() === KONAMI[k]) ? k + 1 : (e.key === KONAMI[0] ? 1 : 0);
-    if (k === KONAMI.length) {
-      k = 0;
-      const on = document.body.classList.toggle("god");
-      toast(on ? "god mode unlocked. aura: infinite" : "back to mortal mode");
-      confetti(innerWidth / 2, innerHeight / 2);
-    }
-  });
-
-  /* duplicate ticker content so the loop is seamless */
-  const track = $("#tickerTrack");
-  track.innerHTML += track.innerHTML;
+  /* seamless ticker loop */
+  const t = $("#ticker"); t.innerHTML += t.innerHTML;
 })();
 </script>
 </body>
