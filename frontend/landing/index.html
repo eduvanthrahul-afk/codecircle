@@ -3,448 +3,479 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CodeCircle: solve faster than your friends</title>
-<meta name="description" content="Same problem. Same clock. One winner. Race your friends to Accepted on Codeforces problems none of you has solved.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><radialGradient id='g' cx='.35' cy='.3' r='.8'><stop offset='0' stop-color='%23fff'/><stop offset='.35' stop-color='%237FE7FF'/><stop offset='1' stop-color='%230B6FB8'/></radialGradient></defs><circle cx='16' cy='16' r='15' fill='url(%23g)'/></svg>">
+<title>CodeCircle: 1v1 your friends in DSA</title>
+<meta name="description" content="Make a room, drop a Codeforces problem nobody's solved, race to Accepted. Winner takes the aura.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 1l4 9 10-3-6 9 7 7-10 0-5 9-5-9-10 0 7-7-6-9 10 3z' fill='%23FFE14D' stroke='%23000' stroke-width='2'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Patrick+Hand&display=swap" rel="stylesheet">
 <style>
 :root {
-  --sky: #3FA9F5;
-  --horizon: #CDEFFF;
-  --grass: #5CC43A;
-  --grass-deep: #2E8F25;
-  --water: #0B6FB8;
-  --aqua: #7FE7FF;
-  --lime: #9BE15D;
-  --ink: #0A3558;
+  --sky: #7FE3FF;
+  --sky-dot: #4FC9F0;
+  --ink: #000000;
+  --red: #FF3B3B;
+  --sun: #FFE14D;
+  --grape: #8B5CFF;
+  --paper: #FFFFFF;
 
-  --display: "Fredoka", "Segoe UI", system-ui, sans-serif;
-  --body: "Mulish", "Segoe UI", system-ui, sans-serif;
+  --display: "Luckiest Guy", "Arial Black", sans-serif;
+  --hand: "Patrick Hand", "Comic Sans MS", cursive;
 
-  /* scale 1.25 */
-  --s-1: .875rem;
-  --s0: 1.0625rem;
-  --s1: 1.33rem;
-  --s2: 1.75rem;
-  --s3: clamp(2rem, 4.2vw, 3rem);
-  --s4: clamp(2.6rem, 6.4vw, 5.2rem);
+  /* scale: 1.333 */
+  --s-1: 1rem;
+  --s0: 1.25rem;
+  --s1: 1.65rem;
+  --s2: 2.2rem;
+  --s3: clamp(2.2rem, 4.6vw, 3.4rem);
+  --s4: clamp(2.8rem, 7vw, 6rem);
 
+  --ink-w: 4px;
   --gutter: clamp(1rem, 4vw, 3rem);
-  --glass: linear-gradient(180deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.28) 48%, rgba(255,255,255,.16) 52%, rgba(255,255,255,.3) 100%);
+  --pop: 6px 6px 0 var(--ink);
 }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
-  margin: 0; color: var(--ink);
-  font: 400 var(--s0)/1.6 var(--body);
-  background: linear-gradient(180deg, var(--sky) 0, var(--horizon) 820px, #E9F8FF 1400px, #F4FCFF 100%);
+  margin: 0;
+  font: 400 var(--s0)/1.35 var(--hand);
+  color: var(--ink);
+  background-color: var(--sky);
+  background-image: radial-gradient(var(--sky-dot) 22%, transparent 23%);
+  background-size: 14px 14px;
   overflow-x: hidden;
 }
-::selection { background: var(--aqua); }
-a { color: var(--water); }
-:focus-visible { outline: 3px solid #FFB800; outline-offset: 3px; border-radius: 6px; }
+body.shake { animation: shake .45s cubic-bezier(.36,.07,.19,.97); }
+@keyframes shake {
+  10%, 90% { transform: translate(-2px, 1px); }
+  20%, 80% { transform: translate(4px, -2px); }
+  30%, 50%, 70% { transform: translate(-7px, 3px); }
+  40%, 60% { transform: translate(7px, -3px); }
+}
+::selection { background: var(--sun); }
+a { color: var(--ink); text-decoration-thickness: 2px; }
+:focus-visible { outline: 4px solid var(--red); outline-offset: 4px; }
 
-/* ---------- glass + gloss primitives ---------- */
-.glass {
-  position: relative;
-  background: var(--glass);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  border: 1px solid rgba(255,255,255,.85);
-  box-shadow: 0 12px 40px rgba(10,53,88,.22), inset 0 1px 0 #fff, inset 0 -10px 24px rgba(127,231,255,.25);
-}
-.pill {
-  position: relative; display: inline-flex; align-items: center; justify-content: center;
-  font: 700 var(--s0)/1 var(--display); letter-spacing: .01em; color: #fff;
-  padding: .95rem 1.9rem; border-radius: 999px; cursor: pointer; text-decoration: none;
-  border: 1px solid #23781C;
-  background: linear-gradient(180deg, #B8F28A 0%, #7AD94C 48%, #4DB82F 52%, #3AA524 100%);
-  text-shadow: 0 1px 1px rgba(0,60,0,.55);
-  box-shadow: 0 6px 16px rgba(46,143,37,.45), inset 0 1px 0 rgba(255,255,255,.9), inset 0 -3px 8px rgba(0,80,0,.25);
-  overflow: hidden;
-  transition: transform .15s, box-shadow .15s, filter .15s;
-}
-.pill::before { /* the shine stripe */
-  content: ""; position: absolute; left: 8%; right: 8%; top: 2px; height: 46%;
-  border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,.1));
-  pointer-events: none;
-}
-.pill:hover { filter: brightness(1.06) saturate(1.1); transform: translateY(-2px); box-shadow: 0 10px 22px rgba(46,143,37,.5), inset 0 1px 0 #fff, inset 0 -3px 8px rgba(0,80,0,.25); }
-.pill:active { transform: translateY(1px); filter: brightness(.95); }
-.pill-sm { font-size: var(--s-1); padding: .6rem 1.2rem; }
-
-/* ---------- nav ---------- */
-.nav {
-  position: sticky; top: .8rem; z-index: 40;
-  margin: .8rem var(--gutter) 0; padding: .55rem .6rem .55rem 1.1rem;
-  display: flex; align-items: center; justify-content: space-between; border-radius: 999px;
-}
-.logo { display: flex; align-items: center; gap: .55rem; font: 700 var(--s1)/1 var(--display); color: var(--ink); text-decoration: none; }
-.orb-mini { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--aqua) 38%, var(--water) 100%); box-shadow: inset 0 -3px 6px rgba(0,40,90,.35), 0 2px 6px rgba(10,53,88,.3); }
-
-/* ---------- hero scene ---------- */
-.hero {
+/* ---------- shared comic parts ---------- */
+.panel {
   position: relative; overflow: hidden;
-  padding: clamp(3rem, 7vw, 5.5rem) var(--gutter) 0;
-  min-height: min(100vh, 60rem);
-  display: flex; flex-direction: column;
+  background: var(--paper);
+  border: var(--ink-w) solid var(--ink);
+  box-shadow: var(--pop);
 }
-.sun {
-  position: absolute; top: -12rem; right: -8rem; width: 34rem; height: 34rem; pointer-events: none;
-  background: radial-gradient(circle, rgba(255,255,255,.95) 0 6%, rgba(255,250,210,.55) 16%, rgba(255,255,255,0) 60%);
+.caption {
+  display: inline-block;
+  font: 400 var(--s1)/1.1 var(--display); letter-spacing: .01em;
+  background: var(--sun); border: var(--ink-w) solid var(--ink);
+  padding: .45rem .9rem .3rem; margin: 0 0 1.6rem;
+  box-shadow: 4px 4px 0 var(--ink);
+  transform: rotate(-1.5deg);
 }
-.rays {
-  position: absolute; top: -40rem; right: -30rem; width: 80rem; height: 80rem; pointer-events: none; opacity: .35;
-  background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.55) 0 4deg, transparent 4deg 14deg);
-  mask: radial-gradient(circle, #000 0, transparent 60%);
-  -webkit-mask: radial-gradient(circle, #000 0, transparent 60%);
-  animation: spin 120s linear infinite;
+.bubble {
+  position: relative; display: inline-block;
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 50% / 42%;
+  padding: .9rem 1.3rem; font: 400 var(--s0)/1.15 var(--hand); text-align: center;
+  max-width: 15rem;
 }
-@keyframes spin { to { transform: rotate(360deg); } }
+.bubble::after { /* tail */
+  content: ""; position: absolute; bottom: -16px; left: 28%;
+  border: 9px solid transparent; border-top: 16px solid var(--ink);
+}
+.bubble::before {
+  content: ""; position: absolute; bottom: -10px; left: calc(28% + 3px); z-index: 1;
+  border: 6px solid transparent; border-top: 11px solid var(--paper);
+}
+.bubble.right::after { left: auto; right: 28%; }
+.bubble.right::before { left: auto; right: calc(28% + 3px); }
 
-.hero-grid {
-  position: relative; z-index: 3;
-  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(2rem, 5vw, 4rem); align-items: center;
+.burst {
+  display: grid; place-items: center; text-align: center;
+  font: 400 var(--s2)/.95 var(--display); color: var(--ink);
+  background: var(--sun);
+  clip-path: polygon(50% 0, 61% 18%, 82% 6%, 79% 29%, 100% 32%, 85% 50%, 100% 68%, 79% 71%, 82% 94%, 61% 82%, 50% 100%, 39% 82%, 18% 94%, 21% 71%, 0 68%, 15% 50%, 0 32%, 21% 29%, 18% 6%, 39% 18%);
+  padding: 2.4rem;
 }
-.hero h1 {
-  font: 700 var(--s4)/.98 var(--display); letter-spacing: -.015em; margin: 0 0 1.2rem; max-width: 12ch;
-  color: #fff;
-  text-shadow: 0 2px 0 #1C7FC4, 0 4px 0 #136AA8, 0 8px 22px rgba(10,53,88,.35);
-}
-.hero .sub { font-size: var(--s1); line-height: 1.45; color: #072C4A; max-width: 34ch; margin: 0 0 1.8rem; font-weight: 600; }
 
-.lockin {
-  display: flex; gap: .5rem; padding: .4rem; border-radius: 999px; max-width: 32rem; flex-wrap: wrap;
+.btn {
+  font: 400 var(--s0)/1 var(--display); letter-spacing: .02em;
+  background: var(--red); color: var(--paper);
+  border: var(--ink-w) solid var(--ink); padding: .95rem 1.5rem .8rem; cursor: pointer;
+  box-shadow: var(--pop); text-decoration: none; display: inline-block;
+  -webkit-text-stroke: 1px var(--ink);
+  transition: transform .08s, box-shadow .08s;
 }
+.btn:hover { transform: translate(-2px, -2px) rotate(-1deg); box-shadow: 8px 8px 0 var(--ink); }
+.btn:active { transform: translate(6px, 6px); box-shadow: 0 0 0 var(--ink); }
+.btn-sm { font-size: var(--s-1); padding: .6rem 1rem .5rem; box-shadow: 4px 4px 0 var(--ink); }
+
+/* ---------- header ---------- */
+.top {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .7rem var(--gutter);
+  background: var(--paper); border-bottom: var(--ink-w) solid var(--ink);
+}
+.logo {
+  font: 400 var(--s1)/1 var(--display); text-decoration: none; color: var(--ink);
+  display: flex; align-items: center; gap: .5rem;
+}
+.logo svg { width: 34px; height: 34px; }
+
+/* ---------- hero ---------- */
+.hero { padding: clamp(1.8rem, 5vw, 3.5rem) var(--gutter) clamp(3rem, 7vw, 5rem); }
+.title-panel {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr); gap: 2rem; align-items: center;
+  padding: clamp(1.6rem, 4vw, 3rem);
+  background: var(--sun);
+  background-image: radial-gradient(rgba(255,59,59,.35) 20%, transparent 21%);
+  background-size: 10px 10px;
+}
+.title-panel h1 {
+  font: 400 var(--s4)/.92 var(--display); margin: 0 0 1.2rem; letter-spacing: .005em;
+  color: var(--paper); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
+  text-shadow: 6px 6px 0 var(--ink);
+  max-width: 13ch;
+}
+.title-panel .sub {
+  font-size: var(--s1); line-height: 1.25; margin: 0 0 1.6rem; max-width: 30ch;
+  background: var(--paper); border: 3px solid var(--ink); padding: .6rem .9rem; display: inline-block;
+}
+.title-panel .burst { width: min(100%, 17rem); aspect-ratio: 1; justify-self: center; background: var(--red); color: var(--paper); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; transform: rotate(8deg); }
+
+.lockin { display: flex; flex-wrap: wrap; gap: .8rem; max-width: 34rem; }
 .lockin input {
-  flex: 1 1 12rem; min-width: 0; border: 0; background: transparent; padding: .7rem 1rem;
-  font: 600 var(--s0) var(--body); color: var(--ink); border-radius: 999px;
+  flex: 1 1 13rem; min-width: 0;
+  font: 400 var(--s0) var(--hand); color: var(--ink);
+  background: var(--paper); border: var(--ink-w) solid var(--ink); padding: .75rem 1rem;
+  box-shadow: inset 3px 3px 0 rgba(0,0,0,.12);
 }
-.lockin input::placeholder { color: #47708F; }
-.lockin input:focus-visible { outline: 3px solid #FFB800; outline-offset: 0; }
-.form-msg { margin: .7rem 0 0 .6rem; min-height: 1.5em; font-weight: 700; font-size: var(--s-1); }
-.form-msg.ok { color: #1F7A18; }
-.form-msg.err { color: #B3261E; }
-.fine { margin: .1rem 0 0 .6rem; font-size: var(--s-1); color: #1D4A70; }
+.lockin input::placeholder { color: #6b6b6b; }
+.lockin input:focus-visible { outline: 4px solid var(--grape); outline-offset: 2px; }
+.form-msg { flex-basis: 100%; margin: 0; min-height: 1.4em; font-size: var(--s0); }
+.form-msg.ok { color: var(--ink); }
+.form-msg.err { color: var(--red); font-weight: 700; }
+.fine { font-size: var(--s-1); margin: .3rem 0 0; }
 
-/* the live-match gadget */
-.gadget { border-radius: 22px; padding: 0 0 1.2rem; overflow: hidden; animation: inflate .9s .2s cubic-bezier(.2,1.4,.4,1) both; }
-@keyframes inflate { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-.gadget-bar {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: .7rem 1.1rem; font: 600 var(--s-1)/1 var(--display); color: #fff;
-  background: linear-gradient(180deg, #6EC6FF 0%, #2F95E0 50%, #1A7CC8 51%, #2B8FDB 100%);
-  text-shadow: 0 1px 1px rgba(0,40,90,.5);
-  border-bottom: 1px solid rgba(255,255,255,.7);
+/* the 4-panel strip */
+.strip {
+  display: grid; grid-template-columns: 1fr 1.1fr 1fr 1.25fr; gap: 1.1rem;
+  margin-top: 1.4rem;
 }
-.dots { display: flex; gap: .35rem; }
-.dots i { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 15%, #FF8A80 45%, #D32F2F 100%); }
-.dots i:nth-child(2) { background: radial-gradient(circle at 35% 30%, #fff 0 15%, #FFE082 45%, #F9A825 100%); }
-.dots i:nth-child(3) { background: radial-gradient(circle at 35% 30%, #fff 0 15%, #C5F58F 45%, #43A047 100%); }
-.gadget-body { padding: 1.1rem 1.2rem 0; }
-.prob { font: 600 var(--s0)/1.3 var(--display); margin-bottom: .2rem; }
-.prob-meta { font-size: var(--s-1); color: #2A5878; margin-bottom: 1rem; }
-.racer { display: grid; grid-template-columns: 44px 1fr; gap: .7rem; align-items: center; margin-bottom: .85rem; }
-.avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 var(--s-1) var(--display); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.35);
-  background: radial-gradient(circle at 35% 28%, #fff 0 10%, #7FE7FF 34%, #1A7CC8 100%); box-shadow: inset 0 -4px 8px rgba(0,40,90,.3), 0 3px 8px rgba(10,53,88,.25); }
-.avatar.them { background: radial-gradient(circle at 35% 28%, #fff 0 10%, #FFB3E6 34%, #C2187A 100%); }
-.racer-top { display: flex; justify-content: space-between; font-size: var(--s-1); font-weight: 700; margin-bottom: .3rem; }
-.track { height: 16px; border-radius: 999px; background: rgba(255,255,255,.55); box-shadow: inset 0 2px 4px rgba(10,53,88,.25); overflow: hidden; }
-.fill { position: relative; height: 100%; width: 0; border-radius: 999px; transition: width .6s cubic-bezier(.3,1.3,.5,1);
-  background: linear-gradient(180deg, #B8F28A 0%, #7AD94C 50%, #4DB82F 51%, #3AA524 100%); }
-.fill.them { background: linear-gradient(180deg, #FFC2EC 0%, #F06AC0 50%, #D63AA0 51%, #C2187A 100%); }
-.fill::after { content: ""; position: absolute; inset: 2px 6px auto; height: 40%; border-radius: 999px; background: rgba(255,255,255,.6); }
-.toast-stack { display: grid; gap: .45rem; min-height: 6.4rem; margin-top: 1rem; align-content: end; }
-.vtoast {
-  font-size: var(--s-1); font-weight: 700; padding: .45rem .8rem; border-radius: 12px;
-  background: rgba(255,255,255,.75); border: 1px solid #fff; box-shadow: 0 3px 10px rgba(10,53,88,.15);
-  animation: rise .4s cubic-bezier(.2,1.4,.4,1);
+.strip .panel { min-height: 20rem; padding: 1rem; display: flex; flex-direction: column; }
+.strip .panel:nth-child(1) { transform: rotate(-1deg); }
+.strip .panel:nth-child(2) { transform: rotate(.8deg); }
+.strip .panel:nth-child(3) { transform: rotate(-.6deg); }
+.strip .panel:nth-child(4) { transform: rotate(1.2deg); }
+.box-cap {
+  align-self: flex-start;
+  font: 400 var(--s-1)/1.15 var(--hand); background: var(--sun);
+  border: 3px solid var(--ink); padding: .25rem .55rem; margin-bottom: .8rem;
+  position: relative; z-index: 2;
 }
-.vtoast.bad { color: #B3261E; }
-.vtoast.good { color: #1F7A18; background: linear-gradient(180deg, #F2FFE6, #D8F7C2); }
-@keyframes rise { from { transform: translateY(12px) scale(.96); opacity: 0; } }
-.demo-note { font-size: .75rem; color: #2A5878; text-align: right; padding: .4rem 1.2rem 0; }
+.scene { position: relative; flex: 1; display: grid; place-items: center; }
+.scene svg { width: 100%; max-width: 11rem; height: auto; overflow: visible; }
+.p-wa { background: #EDE5FF; }
+.p-wa .scene::before { /* speed lines of doom */
+  content: ""; position: absolute; inset: -1rem;
+  background: repeating-conic-gradient(from 0deg at 50% 55%, rgba(0,0,0,.09) 0 3deg, transparent 3deg 12deg);
+}
+.p-ac { background: var(--red); }
+.p-ac .scene::before {
+  content: ""; position: absolute; inset: -2rem;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, var(--sun) 0 8deg, transparent 8deg 20deg);
+  opacity: .9;
+}
+.p-ac .burst { position: relative; width: 100%; max-width: 15rem; aspect-ratio: 1; font-size: clamp(1.7rem, 2.6vw, 2.3rem); -webkit-text-stroke: 0; }
+.p-ac .burst small { display: block; font: 400 var(--s-1) var(--hand); margin-top: .3rem; }
+.problem-card {
+  border: 3px dashed var(--ink); padding: .8rem; background: #F3FBFF; font-size: var(--s-1); line-height: 1.25; text-align: center;
+  transform: rotate(-3deg);
+}
+.problem-card b { display: block; font: 400 var(--s0) var(--display); margin-bottom: .2rem; }
+.verdict { font: 400 var(--s1) var(--display); color: var(--red); -webkit-text-stroke: 1px var(--ink); text-align: center; margin-top: .4rem; }
 
-/* hill + water */
-.landscape { position: relative; margin: auto calc(var(--gutter) * -1) 0; height: clamp(11rem, 22vw, 17rem); z-index: 2; pointer-events: none; }
-.landscape svg { position: absolute; bottom: 0; width: 100%; height: 100%; }
-.water {
-  position: relative; z-index: 2; margin: 0 calc(var(--gutter) * -1);
-  height: clamp(4rem, 8vw, 6rem);
-  background: linear-gradient(180deg, #7FD3FF 0%, #2E9BE3 45%, var(--water) 100%);
-  overflow: hidden;
+/* page-load: panels slam in like you're reading them */
+.slam { animation: slam .5s cubic-bezier(.2,1.5,.4,1) both; }
+.strip .slam:nth-child(1) { animation-delay: .35s; }
+.strip .slam:nth-child(2) { animation-delay: .75s; }
+.strip .slam:nth-child(3) { animation-delay: 1.15s; }
+.strip .slam:nth-child(4) { animation-delay: 1.6s; }
+@keyframes slam {
+  0% { opacity: 0; transform: scale(1.35) rotate(-6deg); }
+  70% { opacity: 1; }
+  100% { opacity: 1; }
 }
-.water::before { /* caustic shimmer */
-  content: ""; position: absolute; inset: 0;
-  background: repeating-linear-gradient(100deg, rgba(255,255,255,.28) 0 2px, transparent 2px 38px);
-  animation: drift 7s linear infinite;
-}
-@keyframes drift { to { transform: translateX(-76px); } }
 
-/* poppable bubbles */
-.bubbles { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.hero-grid { pointer-events: none; }
-.hero-grid > * { pointer-events: auto; }
-.bub {
-  position: absolute; bottom: -120px; pointer-events: auto; cursor: pointer;
-  width: var(--d); height: var(--d); border-radius: 50%; border: 0; padding: 0;
-  display: grid; place-items: center;
-  font: 700 calc(var(--d) * .24)/1 var(--display); color: rgba(10,53,88,.75);
-  background:
-    radial-gradient(circle at 32% 26%, rgba(255,255,255,.95) 0 9%, rgba(255,255,255,0) 22%),
-    radial-gradient(circle at 70% 78%, rgba(127,231,255,.55) 0, transparent 40%),
-    radial-gradient(circle, rgba(255,255,255,.08) 55%, rgba(255,255,255,.65) 70%, rgba(127,231,255,.55) 100%);
-  box-shadow: inset 0 0 12px rgba(255,255,255,.7), 0 4px 14px rgba(10,53,88,.12);
-  animation: floatUp var(--t) linear var(--delay) infinite;
-}
-.bub span { transform: translateY(1px); }
-@keyframes floatUp {
-  0%   { transform: translate(0, 0); }
-  25%  { transform: translate(18px, -30vh); }
-  50%  { transform: translate(-14px, -60vh); }
-  75%  { transform: translate(14px, -90vh); }
-  100% { transform: translate(0, -125vh); }
-}
-.bub.popped { animation: none; pointer-events: none; }
-.popword {
-  position: absolute; z-index: 6; pointer-events: none; transform: translate(-50%, -50%);
-  font: 700 var(--s1)/1 var(--display); color: #fff;
-  text-shadow: 0 2px 0 #1C7FC4, 0 4px 10px rgba(10,53,88,.4);
-  animation: popword .8s cubic-bezier(.2,1.4,.4,1) forwards;
-}
-@keyframes popword { 0% { transform: translate(-50%,-50%) scale(.3); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%,-140%) scale(1.15); opacity: 0; } }
-.droplet { position: absolute; z-index: 5; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.9); pointer-events: none; animation: droplet .5s ease-out forwards; }
-@keyframes droplet { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
-.pop-hint { position: relative; z-index: 3; margin: 1.6rem 0 0; font-size: var(--s-1); font-weight: 700; color: #1D4A70; }
+/* ---------- ticker ---------- */
+.ticker { background: var(--ink); color: var(--sun); overflow: hidden; transform: rotate(-1.5deg) scale(1.03); border-block: 4px solid var(--ink); }
+.ticker-track { display: flex; width: max-content; animation: scroll 30s linear infinite; }
+.ticker span { font: 400 var(--s1) var(--display); padding: .75rem 1.3rem .55rem; white-space: nowrap; }
+.ticker span:nth-child(3n+2) { color: var(--red); }
+.ticker span:nth-child(3n) { color: var(--paper); }
+@keyframes scroll { to { transform: translateX(-50%); } }
 
 /* ---------- sections ---------- */
-section.block { padding: clamp(4rem, 9vw, 7rem) var(--gutter); }
-.h2 { font: 700 var(--s3)/1.05 var(--display); margin: 0 0 .7rem; letter-spacing: -.01em; max-width: 20ch; color: var(--ink); }
-.lede { font-size: var(--s1); line-height: 1.45; max-width: 40ch; margin: 0 0 2.6rem; color: #1D4A70; }
+section { padding: clamp(3.5rem, 8vw, 6.5rem) var(--gutter); }
+.lede { font-size: var(--s1); line-height: 1.25; max-width: 34ch; margin: -0.4rem 0 2.2rem; }
 
-/* modes: glossy orb icons */
-.orbs { display: flex; flex-wrap: wrap; gap: clamp(1.4rem, 4vw, 3.5rem); margin-bottom: 2rem; }
-.orb-btn { background: none; border: 0; padding: 0; cursor: pointer; display: grid; justify-items: center; gap: .7rem; font: 600 var(--s0)/1.2 var(--display); color: var(--ink); }
-.orb {
-  position: relative; width: clamp(88px, 12vw, 120px); aspect-ratio: 1; border-radius: 50%;
-  display: grid; place-items: center; font-size: clamp(2rem, 4.4vw, 2.8rem);
-  background: radial-gradient(circle at 50% 120%, #9BF0FF 0, #3FB6F0 45%, #0B6FB8 100%);
-  box-shadow: inset 0 -10px 20px rgba(0,30,80,.35), 0 12px 24px rgba(10,53,88,.3);
-  transition: transform .25s cubic-bezier(.2,1.5,.4,1);
+/* modes: tabs are comic tabs, switching flips the page */
+.modes { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 2rem; align-items: start; perspective: 1400px; }
+.mode-list { display: grid; gap: .9rem; }
+.mode-btn {
+  font: 400 var(--s0)/1 var(--display); text-align: left; letter-spacing: .01em;
+  background: var(--paper); color: var(--ink); border: var(--ink-w) solid var(--ink);
+  padding: 1rem 1.1rem .85rem; cursor: pointer; box-shadow: 4px 4px 0 var(--ink);
+  transition: transform .1s;
 }
-.orb::before { content: ""; position: absolute; left: 14%; right: 14%; top: 5%; height: 44%; border-radius: 50%; background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.08)); }
-.orb.green { background: radial-gradient(circle at 50% 120%, #E2FFC4 0, #7AD94C 45%, #2E8F25 100%); }
-.orb.pink { background: radial-gradient(circle at 50% 120%, #FFE0F5 0, #F06AC0 45%, #A3125F 100%); }
-.orb-btn:hover .orb { transform: translateY(-6px) scale(1.05); }
-.orb-btn[aria-selected="true"] .orb { transform: scale(1.1); box-shadow: inset 0 -10px 20px rgba(0,30,80,.35), 0 0 0 5px #fff, 0 0 0 9px rgba(127,231,255,.7), 0 14px 28px rgba(10,53,88,.35); }
-.orb-btn[aria-selected="true"] { font-weight: 700; }
-.mode-sheet { border-radius: 26px; padding: clamp(1.4rem, 3vw, 2.4rem); max-width: 54rem; transform-origin: var(--ox, 10%) 0; }
-.mode-sheet.grow { animation: grow .45s cubic-bezier(.2,1.3,.4,1); }
-@keyframes grow { from { transform: scale(.4); opacity: 0; } }
-.mode-sheet h3 { font: 700 var(--s2)/1.1 var(--display); margin: 0 0 .6rem; }
-.mode-sheet p { margin: 0 0 1rem; max-width: 52ch; font-size: var(--s1); line-height: 1.5; }
-.mode-sheet ul { list-style: none; margin: 1.2rem 0 0; padding: 0; display: grid; gap: .6rem; }
-.mode-sheet li { display: flex; gap: .7rem; align-items: baseline; font-weight: 600; }
-.mode-sheet li::before { content: ""; flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; transform: translateY(2px);
-  background: radial-gradient(circle at 35% 30%, #fff 0 15%, var(--lime) 45%, var(--grass-deep) 100%); }
-.mode-sheet .quote { margin-top: 1.4rem; font: 600 var(--s1)/1.3 var(--display); color: var(--water); }
-
-/* steps: a pipe that fills with water as you scroll */
-.pipe-wrap { position: relative; max-width: 46rem; padding-left: 4.2rem; }
-.pipe { position: absolute; left: 1.2rem; top: .6rem; bottom: .6rem; width: 22px; border-radius: 999px;
-  background: rgba(255,255,255,.6); border: 1px solid #fff; box-shadow: inset 0 2px 6px rgba(10,53,88,.25); overflow: hidden; }
-.pipe-fill { position: absolute; left: 0; right: 0; top: 0; height: var(--fill, 0%);
-  background: linear-gradient(90deg, #2E9BE3, #7FE7FF 45%, #2E9BE3); transition: height .2s linear; }
-.pipe-fill::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 5px; border-radius: 4px; background: rgba(255,255,255,.65); }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2.4rem; counter-reset: s; }
-.steps li { position: relative; counter-increment: s; }
-.steps li::before {
-  content: counter(s); position: absolute; left: -3.95rem; top: -.2rem;
-  width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center;
-  font: 700 var(--s0)/1 var(--display); color: #fff; text-shadow: 0 1px 1px rgba(0,40,90,.5);
-  background: radial-gradient(circle at 35% 28%, #fff 0 10%, #7FE7FF 36%, #1A7CC8 100%);
-  box-shadow: 0 0 0 4px #fff, 0 4px 10px rgba(10,53,88,.3);
+.mode-btn:hover { transform: rotate(-1.5deg); }
+.mode-btn[aria-selected="true"] { background: var(--grape); color: var(--paper); -webkit-text-stroke: 1px var(--ink); transform: translateX(10px) rotate(-1deg); }
+.mode-page { padding: clamp(1.4rem, 3vw, 2.4rem); min-height: 23rem; transform-origin: left center; }
+.mode-page.flip { animation: flip .55s cubic-bezier(.3,.7,.3,1); }
+@keyframes flip {
+  0% { transform: rotateY(0); }
+  45% { transform: rotateY(-88deg); filter: brightness(.7); }
+  55% { transform: rotateY(-88deg); filter: brightness(.7); }
+  100% { transform: rotateY(0); }
 }
-.steps h3 { font: 700 var(--s1)/1.2 var(--display); margin: 0 0 .25rem; }
-.steps p { margin: 0; max-width: 46ch; color: #1D4A70; }
-
-/* faq: glass notifications */
-.faq { display: grid; gap: .9rem; max-width: 48rem; }
-.faq details { border-radius: 18px; padding: 0 1.3rem; }
-.faq summary { list-style: none; cursor: pointer; padding: 1.05rem 0; display: flex; align-items: center; gap: .9rem; font: 600 var(--s1)/1.25 var(--display); }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary::before { content: ""; flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #fff 0 12%, #7FE7FF 38%, #1A7CC8 100%); box-shadow: 0 2px 5px rgba(10,53,88,.3); }
-.faq summary::after { content: "+"; margin-left: auto; font-size: 1.6rem; color: var(--water); transition: transform .25s; }
-.faq details[open] summary::after { transform: rotate(45deg); }
-.faq details p { margin: 0 0 1.2rem 2.4rem; max-width: 58ch; color: #1D4A70; }
-
-/* finale: underwater */
-.deep {
-  position: relative; overflow: hidden; color: #fff;
-  padding: clamp(5rem, 11vw, 8rem) var(--gutter);
-  background: linear-gradient(180deg, #2E9BE3 0%, var(--water) 35%, #063F70 100%);
+.mode-page h3 { font: 400 var(--s2)/1 var(--display); margin: 0 0 .8rem; }
+.mode-page p { margin: 0 0 1rem; max-width: 44ch; }
+.mode-page ul { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .55rem; }
+.mode-page li { padding-left: 2rem; position: relative; }
+.mode-page li::before {
+  content: "★"; position: absolute; left: 0; top: -.05em;
+  font-size: 1.3em; color: var(--sun); -webkit-text-stroke: 1.5px var(--ink);
 }
-.deep::before { /* light from the surface */
+.mode-page .bubble { position: absolute; right: 1.4rem; bottom: 1.8rem; transform: rotate(4deg); max-width: 13rem; background: var(--sun); }
+.mode-page .bubble::before { border-top-color: var(--sun); }
+.hint { font-size: var(--s-1); margin-top: 1.2rem; }
+kbd { font: 400 var(--s-1) var(--hand); border: 2px solid var(--ink); border-bottom-width: 4px; padding: 0 .35rem; background: var(--paper); }
+
+/* faq as a conversation */
+.chat { display: grid; gap: 1.4rem; max-width: 52rem; }
+.line { display: flex; gap: .9rem; align-items: flex-end; }
+.line.them { flex-direction: row-reverse; }
+.face { flex: 0 0 auto; width: 56px; height: 56px; }
+.line .bubble { max-width: min(36rem, 78%); text-align: left; border-radius: 26px; padding: 1rem 1.3rem; }
+.line .bubble::after { bottom: 14px; left: -18px; border: 9px solid transparent; border-right: 16px solid var(--ink); border-left: 0; }
+.line .bubble::before { bottom: 17px; left: -11px; border: 6px solid transparent; border-right: 11px solid var(--paper); border-left: 0; }
+.line.them .bubble { background: var(--sun); }
+.line.them .bubble::after { left: auto; right: -18px; border-right: 0; border-left: 16px solid var(--ink); }
+.line.them .bubble::before { left: auto; right: -11px; border-right: 0; border-left: 11px solid var(--sun); }
+.line.you .bubble { font-family: var(--display); font-size: var(--s0); letter-spacing: .01em; }
+
+/* finale */
+.finale { padding-bottom: clamp(4rem, 9vw, 7rem); }
+.finale .panel { padding: clamp(1.6rem, 4vw, 3rem); background: var(--grape); color: var(--paper); }
+.finale .panel::before { /* speed lines */
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(80deg, rgba(255,255,255,.07) 0 30px, transparent 30px 90px);
-  mask: linear-gradient(180deg, #000, transparent 70%); -webkit-mask: linear-gradient(180deg, #000, transparent 70%);
+  background: repeating-linear-gradient(100deg, rgba(255,255,255,.07) 0 4px, transparent 4px 26px);
 }
-.deep h2 { position: relative; font: 700 var(--s4)/.98 var(--display); margin: 0 0 1rem; max-width: 12ch; text-shadow: 0 4px 18px rgba(0,20,60,.5); }
-.deep p { position: relative; font-size: var(--s1); max-width: 34ch; margin: 0 0 2rem; color: #DDF5FF; }
-.deep .lockin { position: relative; }
-.deep .lockin input { color: #fff; }
-.deep .lockin input::placeholder { color: #BFE7FF; }
-.deep .form-msg.ok { color: var(--lime); }
-.deep .form-msg.err { color: #FFD1CC; }
-.deep .fine { color: #BFE7FF; }
-.deep .bubbles .bub { --d: 26px; }
+.finale h2 {
+  position: relative; font: 400 var(--s4)/.92 var(--display); margin: 0 0 1rem; max-width: 12ch;
+  color: var(--sun); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink);
+}
+.finale p { position: relative; font-size: var(--s1); max-width: 32ch; margin: 0 0 1.6rem; }
+.finale .lockin { position: relative; }
+.finale .form-msg.ok { color: var(--sun); }
+.finale .form-msg.err { color: var(--sun); }
+.tbc {
+  position: absolute; right: clamp(1rem, 4vw, 3rem); bottom: clamp(1rem, 3vw, 2rem);
+  display: flex; align-items: center;
+  font: 400 var(--s0)/1 var(--display); color: var(--ink);
+  filter: drop-shadow(4px 4px 0 var(--ink));
+}
+.tbc span { background: var(--paper); padding: .7rem .4rem .55rem 1.1rem; }
+.tbc::after { content: ""; width: 0; height: 0; border-top: 1.35rem solid transparent; border-bottom: 1.35rem solid transparent; border-left: 1.6rem solid var(--paper); }
 
-footer { padding: 1.6rem var(--gutter) 2.2rem; display: flex; flex-wrap: wrap; gap: .8rem 2rem; justify-content: space-between; font-size: var(--s-1); background: #063F70; color: #BFE7FF; }
-footer a { color: #fff; }
+footer {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem 2rem;
+  padding: 1.4rem var(--gutter) 2rem; background: var(--paper); border-top: var(--ink-w) solid var(--ink);
+  font-size: var(--s-1);
+}
+
+/* click sound effects */
+.sfx {
+  position: fixed; z-index: 60; pointer-events: none;
+  font: 400 2.2rem/1 var(--display); color: var(--sun); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill;
+  text-shadow: 4px 4px 0 var(--ink);
+  animation: sfx .7s cubic-bezier(.2,1.4,.4,1) forwards;
+}
+@keyframes sfx {
+  0% { transform: translate(-50%, -50%) scale(.2) rotate(var(--r)); opacity: 1; }
+  60% { transform: translate(-50%, -80%) scale(1.15) rotate(var(--r)); opacity: 1; }
+  100% { transform: translate(-50%, -110%) scale(1) rotate(var(--r)); opacity: 0; }
+}
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (max-width: 920px) {
-  .hero-grid { grid-template-columns: 1fr; }
-  .gadget { max-width: 30rem; }
+/* ---------- responsive ---------- */
+@media (max-width: 980px) {
+  .strip { grid-template-columns: 1fr 1fr; }
+  .title-panel { grid-template-columns: 1fr; }
+  .title-panel .burst { display: none; }
+  .modes { grid-template-columns: 1fr; }
+  .mode-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mode-btn { font-size: var(--s-1); text-align: center; }
+  .mode-btn[aria-selected="true"] { transform: translateY(-4px) rotate(-1deg); }
+  .mode-page .bubble { position: static; display: inline-block; margin-top: 1.4rem; }
 }
 @media (max-width: 560px) {
-  .nav .pill-sm { padding: .55rem .9rem; }
-  .lockin { border-radius: 22px; }
-  .lockin .pill { flex: 1 1 100%; }
-  .pipe-wrap { padding-left: 3.6rem; }
-  .steps li::before { left: -3.4rem; }
+  .strip { grid-template-columns: 1fr; }
+  .strip .panel { min-height: 16rem; }
+  .mode-list { grid-template-columns: 1fr; }
+  .tbc { position: static; margin-top: 1.6rem; }
+  .line .bubble { max-width: 100%; }
+  .face { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
-  .bub { display: none; }
 }
 </style>
 </head>
 <body>
 
-<nav class="nav glass" aria-label="Main">
-  <a class="logo" href="#top"><span class="orb-mini" aria-hidden="true"></span>CodeCircle</a>
-  <a class="pill pill-sm" href="#join">Claim your spot</a>
-</nav>
+<header class="top">
+  <a class="logo" href="#top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1l4 9 10-3-6 9 7 7-10 0-5 9-5-9-10 0 7-7-6-9 10 3z" fill="#FFE14D" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg>
+    CodeCircle
+  </a>
+  <a class="btn btn-sm" href="#join">Lock in</a>
+</header>
 
 <main id="top">
 
-<!-- ================= HERO ================= -->
-<header class="hero">
-  <div class="rays" aria-hidden="true"></div>
-  <div class="sun" aria-hidden="true"></div>
-
-  <div class="hero-grid">
+<!-- ===================== HERO ===================== -->
+<section class="hero" aria-labelledby="heroTitle">
+  <div class="panel title-panel slam">
     <div>
-      <h1>solve faster than your friends.</h1>
-      <p class="sub">Same problem. Same clock. One winner. Invite your friends and race to Accepted on a Codeforces problem none of you has solved.</p>
-      <form class="lockin glass" novalidate>
+      <h1 id="heroTitle">1v1 the homies in DSA. winner takes the aura.</h1>
+      <p class="sub">Make a room, drop a Codeforces problem nobody's solved, race to Accepted. Losing is a skill issue (temporary).</p>
+      <form class="lockin" novalidate>
         <label class="sr-only" for="heroEmail">Email</label>
         <input id="heroEmail" type="email" placeholder="your@email.fr" autocomplete="email" required>
-        <button class="pill" type="submit">Claim your spot</button>
+        <button class="btn" type="submit">Lock in</button>
+        <p class="form-msg" role="status" aria-live="polite"></p>
       </form>
-      <p class="form-msg" role="status" aria-live="polite"></p>
-      <p class="fine">Early access is open. One email when it launches. Nothing else.</p>
-      <p class="pop-hint" aria-hidden="true">Go ahead. Pop one.</p>
+      <p class="fine">Waitlist is open. One email when the beta drops. No spam, no cap.</p>
     </div>
+    <div class="burst" aria-hidden="true">free<br>aura<br>inside</div>
+  </div>
 
-    <div class="gadget glass" aria-label="Demo match playing on loop">
-      <div class="gadget-bar"><span>Live match (demo)</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
-      <div class="gadget-body">
-        <div class="prob" id="prob">Problem 1520B</div>
-        <div class="prob-meta" id="probMeta">Rating 1400. Nobody in the room has solved it.</div>
-        <div class="racer">
-          <div class="avatar" aria-hidden="true">you</div>
-          <div><div class="racer-top"><span>you</span><span id="t1">0/12 tests</span></div><div class="track"><div class="fill" id="f1"></div></div></div>
-        </div>
-        <div class="racer">
-          <div class="avatar them" aria-hidden="true">dp</div>
-          <div><div class="racer-top"><span>dp_demon</span><span id="t2">0/12 tests</span></div><div class="track"><div class="fill them" id="f2"></div></div></div>
-        </div>
-        <div class="toast-stack" id="toasts" aria-live="off"></div>
+  <!-- the story of one round, as a comic -->
+  <ol class="strip" aria-label="How a round goes, as a 4-panel comic" style="list-style:none;padding:0;">
+    <li class="panel slam">
+      <span class="box-cap">The group chat, 11:47 pm</span>
+      <div class="scene">
+        <div class="bubble">bet. 1v1 me. room code K7PX3M</div>
       </div>
-      <div class="demo-note">Demo match with made-up players</div>
+      <div class="scene" aria-hidden="true">
+        <svg viewBox="0 0 120 90"><ellipse cx="60" cy="60" rx="44" ry="30" fill="#FFE14D" stroke="#000" stroke-width="4"/><circle cx="46" cy="55" r="5"/><circle cx="74" cy="55" r="5"/><path d="M44 70 q16 10 32 0" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"/><path d="M38 44 l14 4 M82 44 l-14 4" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
+      </div>
+    </li>
+    <li class="panel slam">
+      <span class="box-cap">The problem drops. Nobody's seen it.</span>
+      <div class="scene">
+        <div class="problem-card"><b>Problem 1520B</b>Rating 1400, 30 min on the clock<br>(picked so nobody in the room has solved it)</div>
+      </div>
+    </li>
+    <li class="panel slam p-wa">
+      <span class="box-cap">Minute 17</span>
+      <div class="scene" aria-hidden="true">
+        <svg viewBox="0 0 120 100"><ellipse cx="60" cy="62" rx="42" ry="32" fill="#7FE3FF" stroke="#000" stroke-width="4"/><path d="M42 54 l10 6 M42 60 l10 -6 M68 54 l10 6 M68 60 l10 -6" stroke="#000" stroke-width="4" stroke-linecap="round"/><path d="M46 80 q14 -9 28 0" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"/><path d="M100 30 q6 10 0 16 q-6 -6 0 -16z" fill="#fff" stroke="#000" stroke-width="3"/><path d="M14 40 q5 9 0 14 q-5 -5 0 -14z" fill="#fff" stroke="#000" stroke-width="3"/></svg>
+      </div>
+      <p class="verdict">WA on test 4 💀</p>
+    </li>
+    <li class="panel slam p-ac">
+      <span class="box-cap">Minute 23</span>
+      <div class="scene">
+        <div class="burst">accepted!!<small>+24 aura, first AC wins</small></div>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track" id="ticker">
+    <span>sheesh</span><span>WA on test 4 💀</span><span>she ate</span><span>it's giving O(n log n)</span><span>lowkey cooked</span><span>main character energy</span><span>touch grass after</span><span>that greedy was goated</span><span>rating −12, we move</span>
+  </div>
+</div>
+
+<!-- ===================== MODES ===================== -->
+<section aria-labelledby="modesTitle">
+  <h2 class="caption" id="modesTitle">Meanwhile, three ways to farm aura...</h2>
+  <p class="lede">Pick your era. Switch anytime.</p>
+  <div class="modes">
+    <div class="mode-list" role="tablist" aria-label="Modes">
+      <button class="mode-btn" role="tab" id="tab-battle" aria-controls="modePage" aria-selected="true">Friend battle</button>
+      <button class="mode-btn" role="tab" id="tab-ranked" aria-controls="modePage" aria-selected="false" tabindex="-1">Ranked 1v1</button>
+      <button class="mode-btn" role="tab" id="tab-study" aria-controls="modePage" aria-selected="false" tabindex="-1">Study room</button>
+    </div>
+    <div class="panel mode-page" id="modePage" role="tabpanel" aria-labelledby="tab-battle" tabindex="0"></div>
+  </div>
+  <p class="hint">Use <kbd>←</kbd> <kbd>→</kbd> to flip pages.</p>
+</section>
+
+<!-- ===================== FAQ ===================== -->
+<section aria-labelledby="faqTitle">
+  <h2 class="caption" id="faqTitle">Later, someone asks the sus questions...</h2>
+  <div class="chat">
+    <div class="line you">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
+      <p class="bubble">is it free tho?</p>
+    </div>
+    <div class="line them">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
+      <p class="bubble">Yes. Free in beta, and battles with friends stay free. We're not paywalling your aura.</p>
+    </div>
+    <div class="line you">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
+      <p class="bubble">does it work with leetcode?</p>
+    </div>
+    <div class="line them">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
+      <p class="bubble">Not right now. Battles use Codeforces problems because Codeforces has an official API that shows us your verdicts. You solve on Codeforces like always; we run the room, the timer and the leaderboard.</p>
+    </div>
+    <div class="line you">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
+      <p class="bubble">what if someone uses my handle to farm wins</p>
+    </div>
+    <div class="line them">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
+      <p class="bubble">Can't happen. To link a handle you submit code that fails to compile to one specific problem, and only the account owner can do that.</p>
+    </div>
+    <div class="line you">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="#7FE3FF" stroke="#000" stroke-width="4"/><circle cx="22" cy="28" r="3.5"/><circle cx="38" cy="28" r="3.5"/><path d="M22 42 h16" stroke="#000" stroke-width="4" stroke-linecap="round"/></svg>
+      <p class="bubble">i'm lowkey bad at DSA. will i get cooked?</p>
+    </div>
+    <div class="line them">
+      <svg class="face" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3l6 14 15-4-9 13 11 11-15 0-8 14-8-14-15 0 11-11-9-13 15 4z" fill="#FFE14D" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="27" r="2.8"/><circle cx="35" cy="27" r="2.8"/><path d="M24 34 q6 5 12 0" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/></svg>
+      <p class="bubble">Ranked matches you with people near your rating, and friend battles don't touch your rating at all. Study rooms are there for when the homie needs to explain DP without a crashout.</p>
     </div>
   </div>
-
-  <div class="landscape" aria-hidden="true">
-    <svg viewBox="0 0 1440 280" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="hillA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B8F28A"/><stop offset=".35" stop-color="#5CC43A"/><stop offset="1" stop-color="#2E8F25"/></linearGradient>
-        <linearGradient id="hillB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9BE15D"/><stop offset="1" stop-color="#3AA524"/></linearGradient>
-      </defs>
-      <path d="M0 170 C 260 90, 520 80, 760 150 S 1200 230, 1440 120 L1440 280 L0 280 Z" fill="url(#hillB)" opacity=".75"/>
-      <path d="M0 230 C 300 120, 640 110, 900 190 S 1300 250, 1440 200 L1440 280 L0 280 Z" fill="url(#hillA)"/>
-      <path d="M0 230 C 300 120, 640 110, 900 190 S 1300 250, 1440 200" fill="none" stroke="#E2FFC4" stroke-width="4" opacity=".8"/>
-    </svg>
-  </div>
-  <div class="water" aria-hidden="true"></div>
-  <div class="bubbles" id="heroBubbles" aria-hidden="true"></div>
-</header>
-
-<!-- ================= MODES ================= -->
-<section class="block" aria-labelledby="modesTitle">
-  <h2 class="h2" id="modesTitle">three ways to play.</h2>
-  <p class="lede">Pick one. Switch anytime.</p>
-  <div class="orbs" role="tablist" aria-label="Modes">
-    <button class="orb-btn" role="tab" id="tab-battle" aria-controls="sheet" aria-selected="true"><span class="orb" aria-hidden="true">⚔️</span>Friend battle</button>
-    <button class="orb-btn" role="tab" id="tab-ranked" aria-controls="sheet" aria-selected="false" tabindex="-1"><span class="orb green" aria-hidden="true">🏆</span>Ranked 1v1</button>
-    <button class="orb-btn" role="tab" id="tab-study" aria-controls="sheet" aria-selected="false" tabindex="-1"><span class="orb pink" aria-hidden="true">📚</span>Study room</button>
-  </div>
-  <div class="mode-sheet glass" id="sheet" role="tabpanel" aria-labelledby="tab-battle" tabindex="0"></div>
 </section>
 
-<!-- ================= ROUND ================= -->
-<section class="block" aria-labelledby="roundTitle">
-  <h2 class="h2" id="roundTitle">how a round works.</h2>
-  <p class="lede">Invite to winner in four steps.</p>
-  <div class="pipe-wrap" id="pipeWrap">
-    <div class="pipe" aria-hidden="true"><div class="pipe-fill" id="pipeFill"></div></div>
-    <ol class="steps">
-      <li><h3>Make a room</h3><p>Pick a rating range and a time limit. You get a 6-letter code.</p></li>
-      <li><h3>Send the code</h3><p>Up to 8 players join with it.</p></li>
-      <li><h3>The problem drops</h3><p>A Codeforces problem nobody in the room has solved. No head starts.</p></li>
-      <li><h3>First Accepted wins</h3><p>Solve it on Codeforces. Every verdict shows up live. Fastest correct solution takes it.</p></li>
-    </ol>
+<!-- ===================== FINALE ===================== -->
+<section class="finale" id="join" aria-labelledby="finaleTitle">
+  <div class="panel">
+    <h2 id="finaleTitle">your arc starts here.</h2>
+    <p>Join the waitlist and be first in when battles go live. Main character behavior, honestly.</p>
+    <form class="lockin" novalidate>
+      <label class="sr-only" for="footEmail">Email</label>
+      <input id="footEmail" type="email" placeholder="your@email.fr" autocomplete="email" required>
+      <button class="btn" type="submit">Lock in</button>
+      <p class="form-msg" role="status" aria-live="polite"></p>
+    </form>
+    <div class="tbc" aria-hidden="true"><span>To be continued</span></div>
   </div>
-</section>
-
-<!-- ================= FAQ ================= -->
-<section class="block" aria-labelledby="faqTitle">
-  <h2 class="h2" id="faqTitle">fair questions.</h2>
-  <p class="lede">Straight answers.</p>
-  <div class="faq">
-    <details class="glass"><summary>Is it free?</summary><p>Yes. Friend battles stay free.</p></details>
-    <details class="glass"><summary>Does it work with LeetCode?</summary><p>Not yet. Battles use Codeforces problems because Codeforces has an official API that shows us your verdicts. You solve on Codeforces. We run the room, the clock and the leaderboard.</p></details>
-    <details class="glass"><summary>Can someone else use my handle?</summary><p>No. Linking a handle means submitting a compile error to one specific problem from that account. Only the owner can do that.</p></details>
-    <details class="glass"><summary>What if I'm not that good yet?</summary><p>Ranked matches you with players at your level. Friend battles don't touch your rating. Study rooms are where you get better.</p></details>
-  </div>
-</section>
-
-<!-- ================= FINALE ================= -->
-<section class="deep" id="join" aria-labelledby="joinTitle">
-  <div class="bubbles" id="deepBubbles" aria-hidden="true"></div>
-  <h2 id="joinTitle">the clock's ready. are you?</h2>
-  <p>Claim your spot and play the first battles the day they go live.</p>
-  <form class="lockin glass" novalidate>
-    <label class="sr-only" for="footEmail">Email</label>
-    <input id="footEmail" type="email" placeholder="your@email.fr" autocomplete="email" required>
-    <button class="pill" type="submit">Claim your spot</button>
-  </form>
-  <p class="form-msg" role="status" aria-live="polite"></p>
 </section>
 
 </main>
 
 <footer>
-  <span>© 2026 CodeCircle. Built by a competitive programmer.</span>
-  <span>Problems via the <a href="https://codeforces.com/apiHelp">Codeforces API</a>. Not affiliated with Codeforces.</span>
+  <span>© 2026 CodeCircle. Made by a competitive programmer, for the group chat.</span>
+  <span>Problems via the <a href="https://codeforces.com/apiHelp">Codeforces API</a>. Not affiliated with Codeforces, fr.</span>
 </footer>
 
 <script>
@@ -452,109 +483,95 @@ footer a { color: #fff; }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s, r = document) => r.querySelector(s);
 
-  /* ---------- poppable bubbles ---------- */
-  const LABELS = ["AC", "WA", "TLE", "+24", "O(n)", "dp", "gg", "BFS", "1600", ""];
-  const POPS = ["clean.", "+24", "fast.", "next.", "gg", "accepted.", "too easy.", "run it back."];
-  /* On wide screens keep hero bubbles out of the text column: they drift behind the glass widget instead. */
-  function bubbleX(host) {
-    const wide = host.id === "heroBubbles" && innerWidth > 920;
-    return ((wide ? 44 : 0) + Math.random() * (wide ? 54 : 96)).toFixed(1) + "%";
-  }
-  function makeBubbles(host, count, sizeMin, sizeMax, withLabels) {
+  /* ---------- sound-effect words: click anywhere that isn't a control ---------- */
+  const WORDS = ["BONK!", "SHEESH!", "W!", "POW!", "NO CAP!", "SLAY!", "AURA+", "BUSSIN!", "YEET!", "FR FR!"];
+  function sfx(x, y, word) {
     if (reduced) return;
-    for (let i = 0; i < count; i++) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "bub"; b.tabIndex = -1;
-      const d = sizeMin + Math.random() * (sizeMax - sizeMin);
-      b.style.setProperty("--d", d.toFixed(0) + "px");
-      b.style.setProperty("--t", (14 + Math.random() * 14).toFixed(1) + "s");
-      b.style.setProperty("--delay", (-Math.random() * 24).toFixed(1) + "s");
-      b.style.left = bubbleX(host);
-      if (withLabels) { const s = document.createElement("span"); s.textContent = LABELS[i % LABELS.length]; b.append(s); }
-      b.addEventListener("click", e => pop(b, host, e));
-      host.append(b);
-    }
+    const el = document.createElement("span");
+    el.className = "sfx";
+    el.textContent = word || WORDS[Math.random() * WORDS.length | 0];
+    el.style.left = x + "px"; el.style.top = y + "px";
+    el.style.setProperty("--r", (Math.random() * 30 - 15).toFixed(0) + "deg");
+    el.setAttribute("aria-hidden", "true");
+    document.body.append(el);
+    el.addEventListener("animationend", () => el.remove());
   }
-  function pop(b, host, e) {
-    const hr = host.getBoundingClientRect(), br = b.getBoundingClientRect();
-    const x = br.left + br.width / 2 - hr.left, y = br.top + br.height / 2 - hr.top;
-    const w = document.createElement("span");
-    w.className = "popword"; w.textContent = POPS[Math.random() * POPS.length | 0];
-    w.style.left = x + "px"; w.style.top = y + "px";
-    host.append(w); w.addEventListener("animationend", () => w.remove());
-    for (let i = 0; i < 8; i++) {
-      const d = document.createElement("span"); d.className = "droplet";
-      const a = i / 8 * Math.PI * 2, r = br.width * .7;
-      d.style.left = x + "px"; d.style.top = y + "px";
-      d.style.setProperty("--dx", (Math.cos(a) * r).toFixed(0) + "px");
-      d.style.setProperty("--dy", (Math.sin(a) * r).toFixed(0) + "px");
-      host.append(d); d.addEventListener("animationend", () => d.remove());
-    }
-    b.classList.add("popped"); b.style.visibility = "hidden";
-    setTimeout(() => { b.classList.remove("popped"); b.style.visibility = ""; b.style.left = bubbleX(host); }, 1800);
-  }
-  makeBubbles($("#heroBubbles"), innerWidth < 600 ? 7 : 13, 46, 96, true);
-  makeBubbles($("#deepBubbles"), 16, 12, 34, false);
+  addEventListener("pointerdown", e => {
+    if (e.target.closest("a, button, input, label, [role=tab]")) return;
+    sfx(e.clientX, e.clientY);
+  });
 
-  /* ---------- demo match ---------- */
-  const PROBS = [["Problem 1520B", 1400], ["Problem 1703D", 1600], ["Problem 1475C", 1500]];
-  const f1 = $("#f1"), f2 = $("#f2"), t1 = $("#t1"), t2 = $("#t2"), toasts = $("#toasts");
-  let round = 0, timers = [];
-  function set(f, t, n) { f.style.width = (n / 12 * 100) + "%"; t.textContent = n + "/12 tests"; }
-  function toast(text, cls) {
-    const el = document.createElement("div"); el.className = "vtoast " + (cls || ""); el.textContent = text;
-    toasts.append(el); while (toasts.children.length > 3) toasts.firstChild.remove();
-  }
-  function play() {
-    timers.forEach(clearTimeout); timers = [];
-    const [name, rating] = PROBS[round % PROBS.length]; const win = round % 2 === 0; round++;
-    $("#prob").textContent = name; $("#probMeta").textContent = `Rating ${rating}. Nobody in the room has solved it.`;
-    toasts.innerHTML = ""; set(f1, t1, 0); set(f2, t2, 0);
-    const steps = win ? [
-      [700, () => toast("Match started. 30 minutes.")],
-      [2000, () => { set(f2, t2, 5); toast("dp_demon: WA on test 6", "bad"); }],
-      [3400, () => { set(f1, t1, 3); toast("you: WA on test 4 💀", "bad"); }],
-      [5000, () => { set(f2, t2, 9); toast("dp_demon: TLE on test 10", "bad"); }],
-      [6600, () => { set(f1, t1, 12); toast("you: Accepted. +24 rating.", "good"); }],
-    ] : [
-      [700, () => toast("Rematch. Same clock.")],
-      [2100, () => { set(f1, t1, 7); toast("you: WA on test 8", "bad"); }],
-      [3700, () => { set(f2, t2, 8); toast("dp_demon: WA on test 9", "bad"); }],
-      [5300, () => { set(f1, t1, 11); toast("you: TLE on test 12.", "bad"); }],
-      [6700, () => { set(f2, t2, 12); toast("dp_demon: Accepted. Run it back.", "good"); }],
-    ];
-    steps.forEach(([ms, fn]) => timers.push(setTimeout(fn, ms)));
-    timers.push(setTimeout(play, 10000));
-  }
-  if (reduced) { set(f1, t1, 12); set(f2, t2, 9); toast("you: Accepted. +24 rating.", "good"); }
-  else setTimeout(play, 900);
+  /* ---------- waitlist ----------
+     No backend yet: emails are kept in this browser only. To go live,
+     POST the email to the core-api waitlist endpoint inside the submit handler. */
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  document.querySelectorAll(".lockin").forEach(form => {
+    const input = form.querySelector("input"), msg = form.querySelector(".form-msg"), btn = form.querySelector("button");
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const email = input.value.trim();
+      if (!EMAIL.test(email)) {
+        msg.className = "form-msg err";
+        msg.textContent = "That email is lowkey broken. Check the @ and the dot.";
+        input.focus();
+        return;
+      }
+      const list = JSON.parse(localStorage.getItem("cc-waitlist") || "[]");
+      const already = list.includes(email);
+      if (!already) { list.push(email); localStorage.setItem("cc-waitlist", JSON.stringify(list)); }
+      msg.className = "form-msg ok";
+      msg.textContent = already ? "You're already locked in. Patience is also aura." : "Locked in! +1000 aura. We'll email you when the beta drops.";
+      btn.textContent = "Locked in!";
+      input.value = "";
+      const r = btn.getBoundingClientRect();
+      sfx(r.left + r.width / 2, r.top - 10, "LOCKED IN!");
+      if (!reduced) {
+        document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake");
+      }
+    });
+  });
 
-  /* ---------- modes: sheet grows out of the chosen orb ---------- */
+  /* ---------- modes: page flip ---------- */
   const MODES = {
-    battle: { title: "Friend battle", body: "Your room, your friends, one problem nobody has seen. Every wrong answer shows up live, so there's nowhere to hide.",
-      perks: ["Up to 8 players per room", "Live verdicts for everyone", "No rating on the line"], quote: "Settle it." },
-    ranked: { title: "Ranked 1v1", body: "Queue up and get matched with someone at your level. Win and you climb. Lose and you know exactly why.",
-      perks: ["Matched by rating, fast", "Beat stronger players, climb faster", "Global, friends and college leaderboards"], quote: "Earn your rank." },
-    study: { title: "Study room", body: "No clock. A shared editor everyone types in live, a Run button, and an infinite whiteboard to work through it together.",
-      perks: ["Shared live editor with everyone's cursors", "Run Java, C++ or Python in the room", "Infinite whiteboard the host can lock to teach"], quote: "Learn it. Then go win." }
+    battle: {
+      title: "Friend battle",
+      body: "Pull up with the squad. Make a room, send the code, and everyone gets the same Codeforces problem nobody has solved. The group chat finally gets receipts.",
+      perks: ["Up to 8 players per room", "Every WA shows up live for everyone", "Doesn't touch your rating, so go feral"],
+      bubble: "ratio'd my roommate in 14 min"
+    },
+    ranked: {
+      title: "Ranked 1v1",
+      body: "Hit queue and get matched with someone near your rating. Win and you climb. Lose and it's character development.",
+      perks: ["Matched by rating; the range widens the longer you wait", "Beating stronger players pays more", "Global, friends and college leaderboards"],
+      bubble: "bronze to gold arc loading..."
+    },
+    study: {
+      title: "Study room",
+      body: "Same room, zero pressure. One shared code editor everyone types in live, a Run button, and an infinite whiteboard to draw the DP table until it clicks.",
+      perks: ["Shared live editor with everyone's cursors", "Run Java, C++ or Python right there", "Infinite whiteboard; the host can lock it to teach"],
+      bubble: "ohhh so THAT'S memoization"
+    }
   };
-  const tabs = [...document.querySelectorAll(".orb-btn")], sheet = $("#sheet");
+  const tabs = [...document.querySelectorAll(".mode-btn")];
+  const page = $("#modePage");
   function render(key) {
-    const m = MODES[key]; sheet.innerHTML = "";
+    const m = MODES[key];
+    page.innerHTML = "";
     const h = document.createElement("h3"); h.textContent = m.title;
     const p = document.createElement("p"); p.textContent = m.body;
-    const ul = document.createElement("ul"); m.perks.forEach(t => { const li = document.createElement("li"); li.textContent = t; ul.append(li); });
-    const q = document.createElement("p"); q.className = "quote"; q.textContent = m.quote;
-    sheet.append(h, p, ul, q);
+    const ul = document.createElement("ul");
+    m.perks.forEach(t => { const li = document.createElement("li"); li.textContent = t; ul.append(li); });
+    const b = document.createElement("div"); b.className = "bubble right"; b.textContent = m.bubble; b.setAttribute("aria-hidden", "true");
+    page.append(h, p, ul, b);
   }
   function select(i, focus) {
+    const key = tabs[i].id.replace("tab-", "");
     tabs.forEach((t, j) => { t.setAttribute("aria-selected", j === i); t.tabIndex = j === i ? 0 : -1; });
-    sheet.setAttribute("aria-labelledby", tabs[i].id);
-    const sr = sheet.getBoundingClientRect(), or = tabs[i].querySelector(".orb").getBoundingClientRect();
-    sheet.style.setProperty("--ox", (or.left + or.width / 2 - sr.left) + "px");
-    render(tabs[i].id.replace("tab-", ""));
-    if (!reduced) { sheet.classList.remove("grow"); void sheet.offsetWidth; sheet.classList.add("grow"); }
+    page.setAttribute("aria-labelledby", tabs[i].id);
     if (focus) tabs[i].focus();
+    if (reduced) { render(key); return; }
+    page.classList.remove("flip"); void page.offsetWidth; page.classList.add("flip");
+    setTimeout(() => render(key), 250); // swap content while the page is edge-on
   }
   tabs.forEach((t, i) => {
     t.addEventListener("click", () => select(i));
@@ -565,48 +582,8 @@ footer a { color: #fff; }
   });
   render("battle");
 
-  /* ---------- pipe fills as you scroll past the steps ---------- */
-  const wrap = $("#pipeWrap"), fill = $("#pipeFill");
-  function fillPipe() {
-    const r = wrap.getBoundingClientRect(), vh = innerHeight;
-    const p = Math.min(1, Math.max(0, (vh * .75 - r.top) / r.height));
-    fill.style.setProperty("--fill", (p * 100).toFixed(1) + "%");
-    fill.style.height = (p * 100).toFixed(1) + "%";
-  }
-  addEventListener("scroll", fillPipe, { passive: true }); fillPipe();
-
-  /* ---------- waitlist ----------
-     No backend yet: emails are kept in this browser only. To go live,
-     POST the email to the core-api waitlist endpoint in the submit handler. */
-  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  document.querySelectorAll("form.lockin").forEach(form => {
-    const input = form.querySelector("input"), btn = form.querySelector("button");
-    const msg = form.nextElementSibling;
-    form.addEventListener("submit", e => {
-      e.preventDefault();
-      const email = input.value.trim();
-      if (!EMAIL.test(email)) {
-        msg.className = "form-msg err"; msg.textContent = "That email doesn't look right. Check the @ and the domain."; input.focus(); return;
-      }
-      const list = JSON.parse(localStorage.getItem("cc-waitlist") || "[]"), already = list.includes(email);
-      if (!already) { list.push(email); localStorage.setItem("cc-waitlist", JSON.stringify(list)); }
-      msg.className = "form-msg ok";
-      msg.textContent = already ? "You're already on the list." : "Spot claimed. We'll email you when it launches.";
-      btn.textContent = "Spot claimed"; input.value = "";
-      if (!reduced) { // a little bubble burst from the button
-        const host = form.closest(".deep") ? $("#deepBubbles") : $("#heroBubbles");
-        const hr = host.getBoundingClientRect(), br = btn.getBoundingClientRect();
-        for (let i = 0; i < 12; i++) {
-          const d = document.createElement("span"); d.className = "droplet";
-          const a = i / 12 * Math.PI * 2;
-          d.style.left = (br.left + br.width / 2 - hr.left) + "px"; d.style.top = (br.top + br.height / 2 - hr.top) + "px";
-          d.style.width = d.style.height = "12px";
-          d.style.setProperty("--dx", (Math.cos(a) * 90).toFixed(0) + "px"); d.style.setProperty("--dy", (Math.sin(a) * 90).toFixed(0) + "px");
-          host.append(d); d.addEventListener("animationend", () => d.remove());
-        }
-      }
-    });
-  });
+  /* seamless ticker loop */
+  const t = $("#ticker"); t.innerHTML += t.innerHTML;
 })();
 </script>
 </body>
