@@ -147,5 +147,33 @@ browser ── y-websocket ──► collab-server (Node) ── GET /api/rooms/
   document only holds finished strokes.
 - The client turns off y-websocket's BroadcastChannel sync, so tabs in the same browser
   can't sync past the server (and past the lock).
-- **Run button:** not built yet. Running untrusted code needs the Docker sandbox
-  (judge-worker), which comes next.
+
+### Run button (implemented; the container step is untested until Docker runs)
+
+```
+POST /api/rooms/{code}/runs  ─► core-api: member of a study room? ≤64 KB? ≤10 runs/min/user (Redis)?
+                                  └─ Kafka code.run.requested (key = room) ──► judge-worker × N (group "judge")
+                                                                                 └─ docker run (locked down, see §4)
+room event "run_result" ◄── core-api ◄── Kafka code.run.completed ◄──────────────┘
+```
+
+- The API answers `202` right away; the result reaches everyone in the room as a live event.
+- A shell script inside the container reports the program's own exit code and run time
+  on the last line of stderr, so a timeout (exit 124, or 137 after the limit) is told
+  apart from an out-of-memory kill (137 before the limit) and from Docker failing to start.
+- Output is capped at 64 KB stdout / 16 KB stderr while still being drained, and the host
+  kills the container after a 30 s wall clock.
+- Any failure becomes a `SANDBOX_ERROR` result instead of an exception, so one bad job
+  can't block its partition. Both services declare the topics, so start order doesn't matter.
+
+## Ranked 1v1 (implemented)
+
+- **Queue:** Redis sorted set `mm:queue` (score = rating) plus join times. One leader
+  (Redis lease) pairs players every second: longest-waiting first, closest rating, and
+  both players' windows must allow it (±100, +50 every 10 s waiting, max ±600).
+- **Match:** a ranked room with both players, started immediately on a problem around
+  their Codeforces ratings. Nobody else can join, and nobody can leave mid-match.
+- **Ratings:** the `ratings` consumer of `match.finished` applies Elo (K = 40 for the first
+  10 games, then 24; no winner = draw), locking both user rows in id order. `rating_changes`
+  is the history and the idempotency key. Friend battles never change ratings.
+- **Leaderboard:** Redis sorted set `lb:global`, rebuilt from Postgres if Redis is empty.

@@ -12,6 +12,11 @@ public final class Topics {
     /** A battle ended (someone won or the clock ran out). core-api → ratings. */
     public static final String MATCH_FINISHED = "match.finished";
 
+    /** Someone pressed Run in a study room. core-api → judge-worker. */
+    public static final String CODE_RUN_REQUESTED = "code.run.requested";
+    /** The sandbox finished (or failed). judge-worker → core-api. */
+    public static final String CODE_RUN_COMPLETED = "code.run.completed";
+
     /** Records that still fail after retries are parked on {@code <topic>.dlq}. */
     public static final String DLQ_SUFFIX = ".dlq";
 }

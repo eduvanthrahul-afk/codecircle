@@ -88,6 +88,8 @@ export const api = {
   leaderboard: (offset = 0, limit = 50) => request("GET", `/api/leaderboard?offset=${offset}&limit=${limit}`),
   myMatches: () => request("GET", "/api/me/matches"),
 
+  runCode: (code, language, source, stdin) =>
+    request("POST", `/api/rooms/${encodeURIComponent(code)}/runs`, { language, source, stdin }),
   createStudyRoom: () => request("POST", "/api/rooms", { kind: "STUDY" }),
   lockWhiteboard: (code, locked) =>
     request("POST", `/api/rooms/${encodeURIComponent(code)}/whiteboard-lock`, { locked }),

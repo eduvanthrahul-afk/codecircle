@@ -91,9 +91,21 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
             <select class="lang" aria-label="Language">
               ${Object.entries(LANG_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}
             </select>
+            <button class="btn btn-sm run-btn" data-action="run" type="button" title="Run (Ctrl+Enter)">Run ▶</button>
             <span class="sync" data-sync="code">connecting…</span>
           </div>
           <div class="editor"></div>
+          <div class="io">
+            <div class="seg io-tabs" role="group" aria-label="Input and output">
+              <button type="button" data-action="io-tab" data-tab="input" aria-pressed="true">Input</button>
+              <button type="button" data-action="io-tab" data-tab="output">Output</button>
+            </div>
+            <textarea class="stdin" spellcheck="false" aria-label="Program input"
+                      placeholder="Input for the program (stdin). Only you see this box."></textarea>
+            <div class="output" hidden aria-live="polite">
+              <p class="hint">Press Run. Everyone in the room sees the result.</p>
+            </div>
+          </div>
         </div>
         <div class="panel pane pane-board">
           <div class="pane-head tools">
@@ -239,9 +251,49 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
   }
   applyRoom(room);
 
+  // ---------------------------------------------------------------- run
+  const RUN_STATUS = {
+    OK: ["Finished", "ok"], COMPILE_ERROR: ["Compile error", "warn"], RUNTIME_ERROR: ["Runtime error", "bad"],
+    TIME_LIMIT: ["Time limit", "warn"], MEMORY_LIMIT: ["Memory limit", "warn"], SANDBOX_ERROR: ["Runner unavailable", "bad"],
+  };
+  const output = $(".output"), stdinBox = $(".stdin");
+  function showTab(tab) {
+    stdinBox.hidden = tab !== "input";
+    output.hidden = tab !== "output";
+    view.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
+  }
+  function showRun(ev) {
+    const d = ev.detail;
+    if (ev.type === "run_started") {
+      output.innerHTML = `<p class="run-head"><span class="spinner" aria-hidden="true"></span>
+        Running ${esc(d.username)}'s ${esc(LANG_LABELS[d.language] || d.language)}…</p>`;
+    } else {
+      const [label, kind] = RUN_STATUS[d.status] || [d.status, "warn"];
+      output.innerHTML = `
+        <p class="run-head"><span class="verdict verdict-${kind}">${esc(label)}</span>
+          ${d.status === "RUNTIME_ERROR" ? `exit ${esc(d.exitCode)} · ` : ""}${d.timeMs ? `${esc(d.timeMs)} ms · ` : ""}run by ${esc(d.username)}</p>
+        ${d.stdout ? `<pre class="out">${esc(d.stdout)}</pre>` : ""}
+        ${d.stderr ? `<pre class="err-out">${esc(d.stderr)}</pre>` : ""}
+        ${d.truncated ? `<p class="hint">Output was cut off at 64 KB.</p>` : ""}
+        ${!d.stdout && !d.stderr ? `<p class="hint">No output.</p>` : ""}`;
+    }
+    showTab("output");
+  }
+  async function runNow(button) {
+    const source = ytext.toString();
+    if (!source.trim()) { toast("Write some code first.", "bad"); return; }
+    const go_ = () => api.runCode(code, currentLang(), source, stdinBox.value);
+    try { button ? await busy(button, "Queued…", go_) : await go_(); }
+    catch (e) { toast(errorText(e), "bad"); }
+  }
+  $(".editor").addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runNow($(".run-btn")); }
+  });
+
   const live = connectRoom(code, {
     onEvent: (ev) => {
       if (ev.type === "closed" || !ev.room) { toast("This room closed."); go("#/"); return; }
+      if (ev.type === "run_started" || ev.type === "run_result") showRun(ev);
       const wasLocked = room.whiteboardLocked;
       applyRoom(ev.room);
       if (ev.type === "board_locked" && wasLocked !== ev.room.whiteboardLocked && ev.room.hostId !== me.id) {
@@ -270,6 +322,8 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
   window.addEventListener("keydown", keys);
 
   bind({
+    run: (b) => runNow(b),
+    "io-tab": (b) => showTab(b.dataset.tab),
     tool: (b) => setTool(b.dataset.tool),
     color: (b) => {
       board.setColor(b.dataset.color);

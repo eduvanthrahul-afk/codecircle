@@ -20,6 +20,11 @@ public class KafkaConfig {
                 TopicBuilder.name(Topics.CF_WATCH_REQUESTED).partitions(3).replicas(replicas).build(),
                 TopicBuilder.name(Topics.CF_VERDICT_DETECTED).partitions(3).replicas(replicas).build(),
                 TopicBuilder.name(Topics.MATCH_FINISHED).partitions(3).replicas(replicas).build(),
+                // 6 partitions: up to 6 judge workers can run code in parallel.
+                TopicBuilder.name(Topics.CODE_RUN_REQUESTED).partitions(6).replicas(replicas).build(),
+                TopicBuilder.name(Topics.CODE_RUN_COMPLETED).partitions(6).replicas(replicas).build(),
+                TopicBuilder.name(Topics.CODE_RUN_REQUESTED + Topics.DLQ_SUFFIX).partitions(1).replicas(replicas).build(),
+                TopicBuilder.name(Topics.CODE_RUN_COMPLETED + Topics.DLQ_SUFFIX).partitions(1).replicas(replicas).build(),
                 TopicBuilder.name(Topics.CF_WATCH_REQUESTED + Topics.DLQ_SUFFIX).partitions(1).replicas(replicas).build(),
                 TopicBuilder.name(Topics.CF_VERDICT_DETECTED + Topics.DLQ_SUFFIX).partitions(1).replicas(replicas).build(),
                 TopicBuilder.name(Topics.MATCH_FINISHED + Topics.DLQ_SUFFIX).partitions(1).replicas(replicas).build());

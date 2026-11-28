@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: judge-worker
+  threads:
+    virtual:
+      enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:29092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: judge
+      auto-offset-reset: earliest
+      # One job can take up to ~30 s (compile + run + container start); give Kafka plenty of slack.
+      max-poll-records: 1
+      properties:
+        max.poll.interval.ms: 120000
+
+judge:
+  # Containers running at once on this worker. Scale out by adding workers (up to the
+  # 6 partitions of code.run.requested), not by raising this past the machine's cores.
+  concurrency: ${JUDGE_CONCURRENCY:2}
+  docker: ${DOCKER_BIN:docker}
+  wall-timeout: ${JUDGE_WALL_TIMEOUT:PT30S}
+  pull-images-on-start: ${JUDGE_PULL_IMAGES:true}
