@@ -103,6 +103,7 @@ function renderNav() {
   const u = session.user;
   nav.innerHTML = u
     ? `<a href="#/">Lobby</a>
+       <a href="#/leaderboard">Leaderboard</a>
        <a href="#/link">Codeforces</a>
        <span class="chip" title="Your CodeCircle rating">${esc(u.username)} · ${esc(u.rating)}</span>
        <button class="btn btn-sm btn-ghost" id="logout" type="button">Log out</button>`
@@ -193,8 +194,12 @@ async function lobbyView() {
              <a class="btn btn-sm" href="#/link">Link handle</a>
            </div>`}
       <div class="lobby-grid">
+        <div class="panel card ranked-card">
+          <p class="caption caption-red">Ranked 1v1</p>
+          <div class="ranked-body" aria-live="polite"></div>
+        </div>
         <form class="panel card" data-form="create">
-          <p class="caption">Start a room</p>
+          <p class="caption">Friend battle</p>
           <div class="row">
             <label class="field"><span>Min rating</span><select name="min">${options(RATINGS, 1000)}</select></label>
             <label class="field"><span>Max rating</span><select name="max">${options(RATINGS, 1400)}</select></label>
@@ -222,7 +227,63 @@ async function lobbyView() {
       </div>
     </section>`;
 
+  // ---- ranked queue: poll status while searching (the matchmaker runs every second)
+  const rankedBody = view.querySelector(".ranked-body");
+  let poll = null;
+  const stopPolling = () => { clearInterval(poll); poll = null; };
+  onLeave(stopPolling);
+
+  function renderRanked(s) {
+    if (!account) {
+      rankedBody.innerHTML = `<p>Matched against someone at your level. Wins move your rating, and beating stronger players pays more.</p>
+        <p class="hint">Link your Codeforces handle to play ranked.</p>`;
+      return;
+    }
+    if (s.state === "QUEUED") {
+      rankedBody.innerHTML = `
+        <div class="searching">
+          <span class="radar" aria-hidden="true"></span>
+          <div><strong>Finding an opponent… <span class="mono">${clock(s.waitedSeconds * 1000)}</span></strong>
+            <p class="hint">Looking within ±${s.window} of ${s.rating}. The range widens the longer you wait. ${s.queueSize} in queue.</p></div>
+          <button class="btn btn-sm btn-ghost" data-action="cancel-queue" type="button">Cancel</button>
+        </div>`;
+      return;
+    }
+    rankedBody.innerHTML = `
+      <div class="ranked-idle">
+        <p>Matched against someone at your level. Wins move your rating, and beating stronger players pays more.
+           <a href="#/leaderboard">See the leaderboard</a>.</p>
+        <button class="btn" data-action="queue" type="button">Find a match</button>
+      </div>`;
+  }
+
+  async function refresh() {
+    try {
+      const s = await api.queueStatus();
+      if (s.state === "MATCHED") {
+        stopPolling();
+        await api.ackMatch().catch(() => {});
+        toast("Match found. Go.", "ok");
+        go(`#/room/${s.roomCode}`);
+        return;
+      }
+      renderRanked(s);
+      if (s.state === "QUEUED" && !poll) poll = setInterval(refresh, 2000);
+      if (s.state !== "QUEUED") stopPolling();
+    } catch (e) { stopPolling(); toast(errorText(e), "bad"); }
+  }
+  renderRanked({ state: "IDLE" });
+  if (account) refresh();
+
   bind({
+    queue: (b) => busy(b, "Joining…", async () => {
+      try { await api.queueRanked(); await refresh(); } catch (e) { toast(errorText(e), "bad"); }
+    }),
+    "cancel-queue": async () => {
+      stopPolling();
+      await api.leaveQueue().catch(() => {});
+      refresh();
+    },
     create: async (form, data) => {
       const min = Number(data.get("min")), max = Number(data.get("max"));
       const err = form.querySelector('[data-err="create"]');
@@ -244,6 +305,60 @@ async function lobbyView() {
       go(`#/room/${code}`);
     },
   });
+}
+
+// ---------------------------------------------------------------- leaderboard
+
+const PAGE = 50;
+
+async function leaderboardView(offset = 0) {
+  const [board, matches] = await Promise.all([api.leaderboard(offset, PAGE), api.myMatches()]);
+  const me = session.user.id;
+  const row = (e) => `
+    <tr class="${e.userId === me ? "is-me" : ""}">
+      <td class="rank">${e.rank <= 3 ? `<span class="medal medal-${e.rank}">${e.rank}</span>` : e.rank}</td>
+      <td>${esc(e.username)}${e.userId === me ? " <em>(you)</em>" : ""}</td>
+      <td class="num">${e.rating}</td>
+      <td class="num">${e.games}</td>
+    </tr>`;
+  const onPage = board.entries.some((e) => e.userId === me);
+
+  view.innerHTML = `
+    <section class="leaderboard">
+      <h1 class="title">Leaderboard</h1>
+      <p class="lede-line">${board.me
+        ? `You're <strong>#${board.me.rank}</strong> of ${board.total} with <strong>${board.me.rating}</strong>.`
+        : `Play a ranked match to get on the board. ${board.total} players so far.`}</p>
+      <div class="board-grid">
+        <div class="panel">
+          <p class="caption">Global</p>
+          ${board.entries.length ? `
+            <table class="lb">
+              <thead><tr><th>#</th><th>Player</th><th class="num">Rating</th><th class="num">Ranked games</th></tr></thead>
+              <tbody>${board.entries.map(row).join("")}
+                ${board.me && !onPage ? `<tr class="gap"><td colspan="4">…</td></tr>${row(board.me)}` : ""}</tbody>
+            </table>
+            <div class="actions">
+              ${offset > 0 ? `<button class="btn btn-sm btn-ghost" data-action="page" data-offset="${Math.max(0, offset - PAGE)}" type="button">Previous</button>` : ""}
+              ${offset + PAGE < board.total ? `<button class="btn btn-sm btn-ghost" data-action="page" data-offset="${offset + PAGE}" type="button">Next</button>` : ""}
+            </div>`
+          : `<p class="hint">Nobody has played ranked yet. Be first.</p>`}
+        </div>
+        <div class="panel history">
+          <p class="caption caption-alt">Your last matches</p>
+          ${matches.length ? `<ol class="history-list">${matches.map((m) => {
+            const d = m.ratingAfter - m.ratingBefore;
+            return `<li>
+              <span class="verdict verdict-${m.result === "WIN" ? "ok" : m.result === "LOSS" ? "bad" : "warn"}">${m.result.toLowerCase()}</span>
+              <span class="who">vs ${esc(m.opponent || "someone")}</span>
+              <span class="delta ${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : ""}${d}</span>
+              <span class="mono">${m.ratingAfter}</span>
+            </li>`; }).join("")}</ol>`
+          : `<p class="hint">No ranked matches yet.</p><a class="btn btn-sm" href="#/">Find a match</a>`}
+        </div>
+      </div>
+    </section>`;
+  bind({ page: (b) => leaderboardView(Number(b.dataset.offset)) });
 }
 
 // ---------------------------------------------------------------- codeforces link
@@ -382,6 +497,10 @@ async function roomView(code) {
     try { state.room = await api.joinRoom(code); } catch (e) { toast(errorText(e), "bad"); }
   }
   if (state.room.status !== "WAITING") state.subs = await api.submissions(code);
+  if (state.room.ranked && state.room.status === "FINISHED") {
+    const past = (await api.myMatches().catch(() => [])).find((m) => m.roomCode === code);
+    if (past) state.rated = [{ userId: me, before: past.ratingBefore, after: past.ratingAfter }];
+  }
 
   function render() {
     const r = state.room;
@@ -424,7 +543,7 @@ async function roomView(code) {
       return `
         <div class="panel stage running">
           <div class="stage-top">
-            <p class="caption">The problem</p>
+            <p class="caption ${r.ranked ? "caption-red" : ""}">${r.ranked ? "Ranked 1v1" : "The problem"}</p>
             <span class="countdown countdown-big" data-ends="${toDate(r.endsAt).getTime()}" aria-label="Time left"></span>
           </div>
           <h1 class="problem-name">${esc(p.name)}</h1>
@@ -443,12 +562,23 @@ async function roomView(code) {
         <p class="result-line">${r.winnerId
           ? (iWon ? "Fastest Accepted in the room." : "First Accepted takes it.")
           : "Nobody got Accepted this time."}</p>
+        ${r.ranked ? ratingLine() : ""}
         <p class="meta">${esc(p.name)} · <a href="${esc(p.url)}" target="_blank" rel="noopener">see the problem ↗</a></p>
         <div class="actions">
-          <button class="btn" data-action="rematch" type="button">Run it back</button>
-          <a class="btn btn-ghost" href="#/">Back to lobby</a>
+          ${r.ranked
+            ? `<a class="btn" href="#/">Queue again</a><a class="btn btn-ghost" href="#/leaderboard">Leaderboard</a>`
+            : `<button class="btn" data-action="rematch" type="button">Run it back</button>
+               <a class="btn btn-ghost" href="#/">Back to lobby</a>`}
         </div>
       </div>`;
+  }
+
+  function ratingLine() {
+    const mine = state.rated?.find((c) => c.userId === me);
+    if (!mine) return `<p class="rating-line pending">Updating ratings…</p>`;
+    const d = mine.after - mine.before;
+    return `<p class="rating-line ${d >= 0 ? "up" : "down"}">Rating ${mine.before} → <strong>${mine.after}</strong>
+      <span class="delta">${d >= 0 ? "+" : ""}${d}</span></p>`;
   }
 
   function feed(r) {
@@ -474,7 +604,7 @@ async function roomView(code) {
     return `
       <div class="panel players">
         <div class="players-head">
-          <p class="caption caption-small">Players ${r.members.length}/8</p>
+          <p class="caption caption-small">Players ${r.members.length}/${r.ranked ? 2 : 8}</p>
           <span class="live live-${state.live}" title="Live updates">${state.live === "live" ? "live" : state.live + "…"}</span>
         </div>
         <ul>${r.members.map((m) => `
@@ -482,10 +612,10 @@ async function roomView(code) {
             <span class="avatar" aria-hidden="true">${esc(m.username.slice(0, 2))}</span>
             <span class="pname">${esc(m.username)}${m.userId === me ? ` <em>(you)</em>` : ""}
               <small>${m.cfHandle ? esc(m.cfHandle) : `<span class="missing">no handle yet</span>`}</small></span>
-            ${m.host ? `<span class="tag" title="Host">host</span>` : ""}
+            ${m.host && !r.ranked ? `<span class="tag" title="Host">host</span>` : ""}
             ${r.status !== "WAITING" && tries[m.userId] ? `<span class="tries">${tries[m.userId]} tr${tries[m.userId] === 1 ? "y" : "ies"}</span>` : ""}
           </li>`).join("")}</ul>
-        ${isMember() && r.status !== "FINISHED"
+        ${isMember() && r.status !== "FINISHED" && !(r.ranked && r.status === "RUNNING")
           ? `<button class="btn btn-sm btn-ghost btn-wide" data-action="leave" type="button">Leave room</button>` : ""}
       </div>`;
   }
@@ -521,6 +651,16 @@ async function roomView(code) {
         toast("Go. The problem is live.", "ok");
       }
       if (ev.type === "joined") toast("Someone joined.");
+      if (ev.type === "rated" && ev.detail?.changes) {
+        state.rated = ev.detail.changes;
+        const mine = state.rated.find((c) => c.userId === me);
+        if (mine) {
+          const d = mine.after - mine.before;
+          toast(`Rating ${d >= 0 ? "+" : ""}${d}. Now ${mine.after}.`, d >= 0 ? "ok" : "info");
+          session.update({ ...session.user, rating: mine.after });
+          renderNav();
+        }
+      }
       if (ev.type === "finished") {
         document.body.classList.add("shake");
         setTimeout(() => document.body.classList.remove("shake"), 500);
@@ -565,6 +705,7 @@ const routes = [
   [/^#\/login$/, () => authView("login"), true],
   [/^#\/signup$/, () => authView("signup"), true],
   [/^#\/link$/, linkView],
+  [/^#\/leaderboard$/, () => leaderboardView(0)],
   [/^#\/room\/([A-Za-z0-9]{6})$/, (m) => roomView(m[1].toUpperCase())],
   [/^#\/study\/([A-Za-z0-9]{6})$/, (m) => studyView(m[1].toUpperCase(),
     { view, esc, toast, go, onLeave, bind, busy, errorText })],

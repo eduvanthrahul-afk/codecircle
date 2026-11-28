@@ -81,6 +81,13 @@ export const api = {
 
   createRoom: (minRating, maxRating, durationMinutes) =>
     request("POST", "/api/rooms", { minRating, maxRating, durationMinutes }),
+  queueRanked: () => request("POST", "/api/matchmaking/queue"),
+  leaveQueue: () => request("DELETE", "/api/matchmaking/queue"),
+  queueStatus: () => request("GET", "/api/matchmaking/status"),
+  ackMatch: () => request("POST", "/api/matchmaking/ack"),
+  leaderboard: (offset = 0, limit = 50) => request("GET", `/api/leaderboard?offset=${offset}&limit=${limit}`),
+  myMatches: () => request("GET", "/api/me/matches"),
+
   createStudyRoom: () => request("POST", "/api/rooms", { kind: "STUDY" }),
   lockWhiteboard: (code, locked) =>
     request("POST", `/api/rooms/${encodeURIComponent(code)}/whiteboard-lock`, { locked }),

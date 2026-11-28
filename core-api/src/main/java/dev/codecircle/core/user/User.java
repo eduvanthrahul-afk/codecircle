@@ -29,6 +29,9 @@ public class User {
     @Column(nullable = false)
     private int rating;
 
+    @Column(name = "ranked_games", nullable = false)
+    private int rankedGames;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -53,4 +56,11 @@ public class User {
     public Instant getCreatedAt() { return createdAt; }
 
     public void setRating(int rating) { this.rating = rating; }
+
+    public int getRankedGames() { return rankedGames; }
+
+    public void recordRankedGame(int newRating) {
+        this.rating = newRating;
+        this.rankedGames++;
+    }
 }

@@ -59,7 +59,9 @@ public class RoomService {
     public record RoomView(String code, Room.Status status, UUID hostId, int minRating, int maxRating,
                            int durationMinutes, List<MemberView> members, ProblemView problem,
                            Instant startedAt, Instant endsAt, UUID winnerId,
-                           Room.Kind kind, boolean whiteboardLocked) {}
+                           Room.Kind kind, boolean whiteboardLocked, boolean ranked) {}
+
+    public static final int RANKED_DURATION_MINUTES = 30;
 
     public record ProblemView(int contestId, String index, String name, int rating, String url) {}
 
@@ -123,6 +125,9 @@ public class RoomService {
             if (members.existsById(new RoomMember.Key(room.getId(), userId))) {
                 return null; // joining twice is harmless
             }
+            if (room.isRanked()) {
+                throw conflict("ranked_room", "Ranked matches are 1v1. Queue up from the lobby.");
+            }
             if (room.getStatus() != Room.Status.WAITING) {
                 throw conflict("room_not_open", "This battle has already started");
             }
@@ -147,6 +152,10 @@ public class RoomService {
             RoomMember.Key key = new RoomMember.Key(room.getId(), userId);
             if (!members.existsById(key)) {
                 return null;
+            }
+            if (room.isRanked() && room.getStatus() == Room.Status.RUNNING) {
+                throw conflict("ranked_in_progress",
+                        "You can't leave a ranked match. It ends at the first Accepted or when time runs out.");
             }
             members.deleteById(key);
             List<RoomMember> remaining = members.findByKeyRoomIdOrderByJoinedAt(room.getId());
@@ -177,9 +186,35 @@ public class RoomService {
      * in the meantime.
      */
     public RoomView start(UUID userId, String code) {
-        String normalized = RoomCodes.normalize(code);
+        return startInternal(RoomCodes.normalize(code), userId);
+    }
+
+    /**
+     * The matchmaker's entry point: a ranked 1v1 room with both players, started right away.
+     * If no problem can be picked (Codeforces down, nothing unsolved), the room is removed
+     * and the error is rethrown so the caller can requeue the players.
+     */
+    public RoomView createRankedBattle(UUID first, UUID second, int minRating, int maxRating) {
+        Room created = tx.execute(status -> {
+            Instant now = clock.instant();
+            Room room = Room.ranked(uniqueCode(), first, minRating, maxRating, RANKED_DURATION_MINUTES, now);
+            rooms.save(room);
+            members.save(new RoomMember(room.getId(), first, now));
+            members.save(new RoomMember(room.getId(), second, now));
+            return room;
+        });
+        try {
+            return startInternal(created.getCode(), null);
+        } catch (RuntimeException e) {
+            tx.executeWithoutResult(status -> rooms.findById(created.getId()).ifPresent(rooms::delete));
+            throw e;
+        }
+    }
+
+    /** @param requiredHost the user pressing Start, or null when the system starts the room */
+    private RoomView startInternal(String normalized, UUID requiredHost) {
         Room snapshot = rooms.findByCode(normalized).orElseThrow(RoomService::notFound);
-        requireHostAndWaiting(snapshot, userId);
+        requireHostAndWaiting(snapshot, requiredHost);
 
         Set<UUID> memberIds = memberIds(snapshot.getId());
         if (memberIds.size() < MIN_PLAYERS_TO_START) {
@@ -205,7 +240,7 @@ public class RoomService {
 
         Room started = tx.execute(status -> {
             Room room = rooms.lockByCode(normalized).orElseThrow(RoomService::notFound);
-            requireHostAndWaiting(room, userId);
+            requireHostAndWaiting(room, requiredHost);
             if (!memberIds(room.getId()).equals(memberIds)) {
                 throw conflict("members_changed", "Someone joined or left while starting. Press Start again.");
             }
@@ -224,7 +259,10 @@ public class RoomService {
         if (room.getKind() == Room.Kind.STUDY) {
             throw conflict("study_room", "Study rooms don't start a battle");
         }
-        if (!room.getHostId().equals(userId)) {
+        if (userId != null && room.isRanked()) {
+            throw conflict("ranked_room", "Ranked matches start on their own");
+        }
+        if (userId != null && !room.getHostId().equals(userId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "not_host", "Only the host can start the battle");
         }
         if (room.getStatus() != Room.Status.WAITING) {
@@ -264,7 +302,7 @@ public class RoomService {
         return new RoomView(room.getCode(), room.getStatus(), room.getHostId(), room.getMinRating(),
                 room.getMaxRating(), room.getDurationMinutes(), memberViews, problem,
                 room.getStartedAt(), room.getEndsAt(), room.getWinnerId(),
-                room.getKind(), room.isWhiteboardLocked());
+                room.getKind(), room.isWhiteboardLocked(), room.isRanked());
     }
 
     private static ApiException notFound() {

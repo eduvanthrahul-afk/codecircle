@@ -3,6 +3,7 @@ package dev.codecircle.core.battle;
 import dev.codecircle.core.battle.BattleEvents.VerdictDetected;
 import dev.codecircle.core.battle.CfWatchStore.Watch;
 import dev.codecircle.core.codeforces.CfModels.CfMember;
+import dev.codecircle.core.common.RedisLease;
 import dev.codecircle.core.codeforces.CfModels.CfSubmission;
 import dev.codecircle.core.codeforces.CodeforcesClient;
 import dev.codecircle.core.codeforces.CodeforcesException;
@@ -20,7 +21,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Detects verdicts for every player in every live battle with one API call per cycle:
@@ -46,7 +46,7 @@ public class CfVerdictPoller {
     private final KafkaEvents events;
     private final StringRedisTemplate redis;
     private final Clock clock = Clock.systemUTC();
-    private final String instanceId = UUID.randomUUID().toString();
+    private final RedisLease lease;
 
     public CfVerdictPoller(CodeforcesClient codeforces, CfWatchStore watches, KafkaEvents events,
                            StringRedisTemplate redis) {
@@ -54,6 +54,7 @@ public class CfVerdictPoller {
         this.watches = watches;
         this.events = events;
         this.redis = redis;
+        this.lease = new RedisLease(redis, LEADER_KEY, LEASE);
     }
 
     @Scheduled(fixedDelayString = "${codecircle.codeforces.poll-interval}")
@@ -110,15 +111,7 @@ public class CfVerdictPoller {
         return out;
     }
 
-    /** Take the lease, or renew it if we already hold it. */
     private boolean holdLease() {
-        if (Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(LEADER_KEY, instanceId, LEASE))) {
-            return true;
-        }
-        if (instanceId.equals(redis.opsForValue().get(LEADER_KEY))) {
-            redis.expire(LEADER_KEY, LEASE);
-            return true;
-        }
-        return false;
+        return lease.hold();
     }
 }

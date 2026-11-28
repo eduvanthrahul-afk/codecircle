@@ -200,6 +200,34 @@ class RoomServiceTest {
     }
 
     @Test
+    void rankedRoomsAreClosedToOthersAndCantBeLeftMidMatch() {
+        Room ranked = Room.ranked("RNK234", host, 1300, 1500, 30, NOW);
+        when(rooms.lockByCode("RNK234")).thenReturn(Optional.of(ranked));
+        when(members.existsById(new RoomMember.Key(ranked.getId(), guest))).thenReturn(false);
+        assertThatThrownBy(() -> service.join(guest, "RNK234"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("ranked_room"));
+
+        ranked.start(new ProblemPicker.Picked(1520, "B", "x", 1400), NOW);
+        when(members.existsById(new RoomMember.Key(ranked.getId(), host))).thenReturn(true);
+        assertThatThrownBy(() -> service.leave(host, "RNK234"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("ranked_in_progress"));
+    }
+
+    @Test
+    void rankedMatchThatCantStartIsRemoved() {
+        when(rooms.existsByCode(any())).thenReturn(false);
+        when(rooms.findByCode(any())).thenAnswer(inv -> Optional.of(Room.ranked(inv.getArgument(0), host, 1300, 1500, 30, NOW)));
+        when(members.findByKeyRoomIdOrderByJoinedAt(any())).thenReturn(List.of(
+                new RoomMember(room.getId(), host, NOW), new RoomMember(room.getId(), guest, NOW)));
+        when(cfAccounts.findAllById(any())).thenReturn(List.of(new CfAccount(host, "host_cf", 1500, NOW)));
+        when(rooms.findById(any())).thenReturn(Optional.of(room));
+
+        assertThatThrownBy(() -> service.createRankedBattle(host, guest, 1300, 1500))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("handles_missing"));
+        verify(rooms).delete(room);
+    }
+
+    @Test
     void hostLeavingHandsRoomToNextMember() {
         addGuest();
         when(members.existsById(new RoomMember.Key(room.getId(), host))).thenReturn(true);

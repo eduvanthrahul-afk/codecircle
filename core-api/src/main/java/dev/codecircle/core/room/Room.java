@@ -30,6 +30,10 @@ public class Room {
     @Column(name = "whiteboard_locked", nullable = false)
     private boolean whiteboardLocked;
 
+    /** Created by the matchmaker; the only battles that change ratings. */
+    @Column(nullable = false)
+    private boolean ranked;
+
     @Column(nullable = false, unique = true, length = 8)
     private String code;
 
@@ -97,6 +101,12 @@ public class Room {
         return room;
     }
 
+    public static Room ranked(String code, UUID hostId, int minRating, int maxRating, int durationMinutes, Instant now) {
+        Room room = new Room(code, hostId, minRating, maxRating, durationMinutes, now);
+        room.ranked = true;
+        return room;
+    }
+
     public void lockWhiteboard(boolean locked) { this.whiteboardLocked = locked; }
 
     public void start(ProblemPicker.Picked problem, Instant now) {
@@ -121,6 +131,7 @@ public class Room {
     public UUID getId() { return id; }
     public Kind getKind() { return kind; }
     public boolean isWhiteboardLocked() { return whiteboardLocked; }
+    public boolean isRanked() { return ranked; }
     public String getCode() { return code; }
     public UUID getHostId() { return hostId; }
     public Status getStatus() { return status; }
