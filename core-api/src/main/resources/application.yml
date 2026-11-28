@@ -57,3 +57,5 @@ codecircle:
     poll-interval: ${CF_POLL_INTERVAL:PT3S}
   kafka:
     replicas: ${KAFKA_REPLICAS:1}
+  ws:
+    allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:*}

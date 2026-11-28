@@ -92,8 +92,37 @@ Users are limited to 10 runs/min.
 | Redis | well under 5k ops/s |
 | Deployment | one 4 vCPU / 16–24 GB VM running Docker Compose |
 
-Verified with a k6 load test (`load-tests/`), whose results are recorded in the README.
+These are estimates. A k6 load test (`load-tests/`, not written yet) will check them,
+and its results will go in the README.
 
 ### 6. Observability
 Spring Actuator + Micrometer → Prometheus → Grafana: request latency, WebSocket
 sessions, Kafka consumer lag, judge queue depth, Codeforces API calls/min.
+
+## Battle flow (implemented)
+
+```
+POST /api/rooms/{code}/start
+  └─ RoomService: pick an unsolved problem, row-lock the room, RUNNING
+       ├─ Redis PUBLISH room:{code}  "started"  ──► every instance ──► sockets in the room
+       └─ Kafka cf.watch.requested ──► CfWatchRegistrar ──► Redis hash cf:watch
+
+CfVerdictPoller (leader only, every 3 s)
+  └─ problemset.recentStatus(1000) ∩ cf:watch ──► Kafka cf.verdict.detected
+
+BattleService (consumer group core-api-battles)
+  └─ row-lock room, insert room_submissions (PK = CF submission id, so redelivery is a no-op)
+       ├─ Redis PUBLISH room:{code}  "verdict"
+       └─ first OK inside the clock ─► FINISHED, winner set
+            ├─ Redis PUBLISH room:{code}  "finished"
+            ├─ Kafka match.finished  (ratings consumer, next)
+            └─ remove watches
+
+Timeouts (every instance, every 10 s): RUNNING rooms past ends_at + 45 s grace ─► FINISHED, no winner
+```
+
+WebSocket: `GET /ws/rooms/{code}?token=<jwt>`. The server sends a `snapshot`, then one
+JSON event per change: `{"type": "...", "room": {...}, "detail": {...}}`. Clients may
+send `ping` and get `pong`. An instance subscribes to `room:{code}` only while it has a
+socket in that room. Each socket has a bounded send buffer (256 KB / 5 s); a client that
+can't keep up is disconnected so it can't slow the rest of the room.
