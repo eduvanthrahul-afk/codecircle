@@ -16,8 +16,19 @@ public class Room {
 
     public enum Status { WAITING, RUNNING, FINISHED }
 
+    /** BATTLE races on a Codeforces problem; STUDY has a shared editor and whiteboard and never starts. */
+    public enum Kind { BATTLE, STUDY }
+
     @Id
     private UUID id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private Kind kind = Kind.BATTLE;
+
+    /** Study rooms only: while locked, only the host can draw (teaching mode). */
+    @Column(name = "whiteboard_locked", nullable = false)
+    private boolean whiteboardLocked;
 
     @Column(nullable = false, unique = true, length = 8)
     private String code;
@@ -80,6 +91,14 @@ public class Room {
         this.createdAt = now;
     }
 
+    public static Room study(String code, UUID hostId, Instant now) {
+        Room room = new Room(code, hostId, 800, 3500, 0, now);
+        room.kind = Kind.STUDY;
+        return room;
+    }
+
+    public void lockWhiteboard(boolean locked) { this.whiteboardLocked = locked; }
+
     public void start(ProblemPicker.Picked problem, Instant now) {
         this.problemContestId = problem.contestId();
         this.problemIndex = problem.index();
@@ -100,6 +119,8 @@ public class Room {
     public void transferHost(UUID newHost) { this.hostId = newHost; }
 
     public UUID getId() { return id; }
+    public Kind getKind() { return kind; }
+    public boolean isWhiteboardLocked() { return whiteboardLocked; }
     public String getCode() { return code; }
     public UUID getHostId() { return hostId; }
     public Status getStatus() { return status; }

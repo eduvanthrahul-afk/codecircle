@@ -2,6 +2,7 @@ package dev.codecircle.core.room;
 
 import dev.codecircle.core.codeforces.CfSolvedCache;
 import dev.codecircle.core.codeforces.link.CfAccountRepository;
+import dev.codecircle.core.common.ApiException;
 import dev.codecircle.core.user.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -33,13 +34,28 @@ public class RoomController {
         this.rooms = rooms;
     }
 
-    public record CreateRequest(@NotNull Integer minRating, @NotNull Integer maxRating, Integer durationMinutes) {}
+    /** kind defaults to BATTLE; a STUDY room ignores the rating range and duration. */
+    public record CreateRequest(Room.Kind kind, Integer minRating, Integer maxRating, Integer durationMinutes) {}
+
+    public record LockRequest(@NotNull Boolean locked) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public RoomService.RoomView create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRequest req) {
+    public RoomService.RoomView create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreateRequest req) {
+        if (req.kind() == Room.Kind.STUDY) {
+            return rooms.createStudy(userId(jwt));
+        }
+        if (req.minRating() == null || req.maxRating() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_rating_range", "minRating and maxRating are required");
+        }
         int duration = req.durationMinutes() == null ? 30 : req.durationMinutes();
         return rooms.create(userId(jwt), req.minRating(), req.maxRating(), duration);
+    }
+
+    @PostMapping("/{code}/whiteboard-lock")
+    public RoomService.RoomView lockWhiteboard(@AuthenticationPrincipal Jwt jwt, @PathVariable String code,
+                                               @Valid @RequestBody LockRequest req) {
+        return rooms.setWhiteboardLock(userId(jwt), code, req.locked());
     }
 
     @GetMapping("/{code}")

@@ -58,7 +58,8 @@ public class RoomService {
 
     public record RoomView(String code, Room.Status status, UUID hostId, int minRating, int maxRating,
                            int durationMinutes, List<MemberView> members, ProblemView problem,
-                           Instant startedAt, Instant endsAt, UUID winnerId) {}
+                           Instant startedAt, Instant endsAt, UUID winnerId,
+                           Room.Kind kind, boolean whiteboardLocked) {}
 
     public record ProblemView(int contestId, String index, String name, int rating, String url) {}
 
@@ -83,6 +84,36 @@ public class RoomService {
             members.save(new RoomMember(room.getId(), hostId, now));
             return toView(room);
         });
+    }
+
+    /** A study room: shared editor and whiteboard, no problem and no clock. */
+    public RoomView createStudy(UUID hostId) {
+        return tx.execute(status -> {
+            Instant now = clock.instant();
+            Room room = Room.study(uniqueCode(), hostId, now);
+            rooms.save(room);
+            members.save(new RoomMember(room.getId(), hostId, now));
+            return toView(room);
+        });
+    }
+
+    /** Teaching mode: while locked, only the host can draw. The collab server enforces it. */
+    public RoomView setWhiteboardLock(UUID userId, String code, boolean locked) {
+        String normalized = RoomCodes.normalize(code);
+        Room room = tx.execute(status -> {
+            Room r = rooms.lockByCode(normalized).orElseThrow(RoomService::notFound);
+            if (r.getKind() != Room.Kind.STUDY) {
+                throw conflict("not_a_study_room", "Only study rooms have a whiteboard");
+            }
+            if (!r.getHostId().equals(userId)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "not_host", "Only the host can lock the whiteboard");
+            }
+            r.lockWhiteboard(locked);
+            return r;
+        });
+        RoomView view = toView(room);
+        listener.roomChanged(normalized, "board_locked", view);
+        return view;
     }
 
     public RoomView join(UUID userId, String code) {
@@ -190,6 +221,9 @@ public class RoomService {
     // ---- helpers -------------------------------------------------------------------------
 
     private void requireHostAndWaiting(Room room, UUID userId) {
+        if (room.getKind() == Room.Kind.STUDY) {
+            throw conflict("study_room", "Study rooms don't start a battle");
+        }
         if (!room.getHostId().equals(userId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "not_host", "Only the host can start the battle");
         }
@@ -229,7 +263,8 @@ public class RoomService {
                 "https://codeforces.com/problemset/problem/" + room.getProblemContestId() + "/" + room.getProblemIndex());
         return new RoomView(room.getCode(), room.getStatus(), room.getHostId(), room.getMinRating(),
                 room.getMaxRating(), room.getDurationMinutes(), memberViews, problem,
-                room.getStartedAt(), room.getEndsAt(), room.getWinnerId());
+                room.getStartedAt(), room.getEndsAt(), room.getWinnerId(),
+                room.getKind(), room.isWhiteboardLocked());
     }
 
     private static ApiException notFound() {

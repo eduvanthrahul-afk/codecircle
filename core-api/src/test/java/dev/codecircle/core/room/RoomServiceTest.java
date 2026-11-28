@@ -171,6 +171,35 @@ class RoomServiceTest {
     }
 
     @Test
+    void studyRoomsCannotStartABattle() {
+        Room study = Room.study("STD234", host, NOW);
+        when(rooms.findByCode("STD234")).thenReturn(Optional.of(study));
+
+        assertThatThrownBy(() -> service.start(host, "STD234"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("study_room"));
+    }
+
+    @Test
+    void onlyTheHostLocksTheWhiteboard() {
+        Room study = Room.study("STD234", host, NOW);
+        when(rooms.lockByCode("STD234")).thenReturn(Optional.of(study));
+
+        assertThatThrownBy(() -> service.setWhiteboardLock(guest, "STD234", true))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("not_host"));
+
+        RoomService.RoomView view = service.setWhiteboardLock(host, "std234", true);
+        assertThat(view.whiteboardLocked()).isTrue();
+        assertThat(view.kind()).isEqualTo(Room.Kind.STUDY);
+        verify(listener).roomChanged("STD234", "board_locked", view);
+    }
+
+    @Test
+    void battleRoomsHaveNoWhiteboard() {
+        assertThatThrownBy(() -> service.setWhiteboardLock(host, "ABC234", true))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("not_a_study_room"));
+    }
+
+    @Test
     void hostLeavingHandsRoomToNextMember() {
         addGuest();
         when(members.existsById(new RoomMember.Key(room.getId(), host))).thenReturn(true);
