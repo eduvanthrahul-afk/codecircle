@@ -24,7 +24,13 @@ public class KafkaEvents {
 
     /** Completes once the broker has acknowledged the record (acks=all). */
     public CompletableFuture<Void> send(String topic, Object key, Object event) {
-        return kafka.send(topic, key.toString(), json.writeValueAsString(event))
+        CompletableFuture<?> sent;
+        try {
+            sent = kafka.send(topic, key.toString(), json.writeValueAsString(event));
+        } catch (RuntimeException e) {
+            sent = CompletableFuture.failedFuture(e); // e.g. broker unreachable for max.block.ms
+        }
+        return sent
                 .whenComplete((ok, e) -> {
                     if (e != null) {
                         log.warn("Failed to publish to {} (key {})", topic, key, e);

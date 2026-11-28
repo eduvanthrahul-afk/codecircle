@@ -35,10 +35,12 @@ public class RoomService {
     private final RoomCodes codes;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final RoomListener listener;
 
     public RoomService(RoomRepository rooms, RoomMemberRepository members, UserRepository users,
                        CfAccountRepository cfAccounts, CfSolvedCache solvedCache, ProblemPicker picker,
-                       RoomCodes codes, TransactionTemplate tx, Clock clock) {
+                       RoomCodes codes, TransactionTemplate tx, Clock clock, RoomListener listener) {
+        this.listener = listener;
         this.rooms = rooms;
         this.members = members;
         this.users = users;
@@ -84,10 +86,11 @@ public class RoomService {
     }
 
     public RoomView join(UUID userId, String code) {
-        return tx.execute(status -> {
-            Room room = rooms.lockByCode(RoomCodes.normalize(code)).orElseThrow(RoomService::notFound);
+        String normalized = RoomCodes.normalize(code);
+        Room joined = tx.execute(status -> {
+            Room room = rooms.lockByCode(normalized).orElseThrow(RoomService::notFound);
             if (members.existsById(new RoomMember.Key(room.getId(), userId))) {
-                return toView(room); // joining twice is harmless
+                return null; // joining twice is harmless
             }
             if (room.getStatus() != Room.Status.WAITING) {
                 throw conflict("room_not_open", "This battle has already started");
@@ -96,25 +99,43 @@ public class RoomService {
                 throw conflict("room_full", "This room is full (" + MAX_MEMBERS + " players)");
             }
             members.save(new RoomMember(room.getId(), userId, clock.instant()));
-            return toView(room);
+            return room;
         });
+        if (joined == null) {
+            return view(normalized);
+        }
+        RoomView view = toView(joined);
+        listener.roomChanged(normalized, "joined", view);
+        return view;
     }
 
     public void leave(UUID userId, String code) {
-        tx.executeWithoutResult(status -> {
-            Room room = rooms.lockByCode(RoomCodes.normalize(code)).orElseThrow(RoomService::notFound);
+        String normalized = RoomCodes.normalize(code);
+        Boolean closed = tx.execute(status -> {
+            Room room = rooms.lockByCode(normalized).orElseThrow(RoomService::notFound);
             RoomMember.Key key = new RoomMember.Key(room.getId(), userId);
             if (!members.existsById(key)) {
-                return;
+                return null;
             }
             members.deleteById(key);
             List<RoomMember> remaining = members.findByKeyRoomIdOrderByJoinedAt(room.getId());
             if (remaining.isEmpty() && room.getStatus() == Room.Status.WAITING) {
                 rooms.delete(room);
-            } else if (!remaining.isEmpty() && room.getHostId().equals(userId)) {
+                return true;
+            }
+            if (!remaining.isEmpty() && room.getHostId().equals(userId)) {
                 room.transferHost(remaining.getFirst().getUserId()); // longest-waiting member
             }
+            return false;
         });
+        if (closed == null) {
+            return; // wasn't a member
+        }
+        if (closed) {
+            listener.roomChanged(normalized, "closed", null);
+        } else {
+            listener.roomChanged(normalized, "left", view(normalized));
+        }
     }
 
     /**
@@ -151,15 +172,19 @@ public class RoomService {
                 .orElseThrow(() -> conflict("no_problem_available",
                         "Everyone has solved every problem in this range. Widen the rating range."));
 
-        return tx.execute(status -> {
+        Room started = tx.execute(status -> {
             Room room = rooms.lockByCode(normalized).orElseThrow(RoomService::notFound);
             requireHostAndWaiting(room, userId);
             if (!memberIds(room.getId()).equals(memberIds)) {
                 throw conflict("members_changed", "Someone joined or left while starting. Press Start again.");
             }
             room.start(problem, clock.instant());
-            return toView(room);
+            return room;
         });
+        listener.battleStarted(started, linked);
+        RoomView view = toView(started);
+        listener.roomChanged(normalized, "started", view);
+        return view;
     }
 
     // ---- helpers -------------------------------------------------------------------------
@@ -188,7 +213,7 @@ public class RoomService {
         throw new IllegalStateException("Could not generate a unique room code");
     }
 
-    private RoomView toView(Room room) {
+    public RoomView toView(Room room) {
         List<RoomMember> list = members.findByKeyRoomIdOrderByJoinedAt(room.getId());
         List<UUID> ids = list.stream().map(RoomMember::getUserId).toList();
         Map<UUID, String> names = users.findAllById(ids).stream()

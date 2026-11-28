@@ -72,9 +72,9 @@ public class RoomController {
         @Bean
         RoomService roomService(RoomRepository rooms, RoomMemberRepository members, UserRepository users,
                                 CfAccountRepository cfAccounts, CfSolvedCache solvedCache, ProblemPicker picker,
-                                PlatformTransactionManager txManager) {
+                                PlatformTransactionManager txManager, RoomListener listener) {
             return new RoomService(rooms, members, users, cfAccounts, solvedCache, picker,
-                    new RoomCodes(), new TransactionTemplate(txManager), Clock.systemUTC());
+                    new RoomCodes(), new TransactionTemplate(txManager), Clock.systemUTC(), listener);
         }
     }
 }

@@ -59,6 +59,9 @@ public class Room {
     @Column(name = "winner_id")
     private UUID winnerId;
 
+    @Column(name = "finished_at")
+    private Instant finishedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -87,9 +90,11 @@ public class Room {
         this.status = Status.RUNNING;
     }
 
-    public void finish(UUID winnerId) {
+    /** @param winnerId null when the clock ran out with nobody Accepted */
+    public void finish(UUID winnerId, Instant now) {
         this.status = Status.FINISHED;
         this.winnerId = winnerId;
+        this.finishedAt = now;
     }
 
     public void transferHost(UUID newHost) { this.hostId = newHost; }
@@ -108,5 +113,7 @@ public class Room {
     public Instant getStartedAt() { return startedAt; }
     public Instant getEndsAt() { return endsAt; }
     public UUID getWinnerId() { return winnerId; }
+    public Instant getFinishedAt() { return finishedAt; }
+    public String getProblemKey() { return problemContestId == null ? null : problemContestId + problemIndex; }
     public Instant getCreatedAt() { return createdAt; }
 }

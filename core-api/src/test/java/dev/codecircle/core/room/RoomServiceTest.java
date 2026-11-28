@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -43,6 +45,7 @@ class RoomServiceTest {
     private CfAccountRepository cfAccounts;
     private CfSolvedCache solved;
     private ProblemPicker picker;
+    private final RoomListener listener = mock(RoomListener.class);
     private RoomService service;
     private Room room;
     private final List<RoomMember> memberRows = new ArrayList<>();
@@ -57,7 +60,7 @@ class RoomServiceTest {
         UserRepository users = mock(UserRepository.class);
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
         service = new RoomService(rooms, members, users, cfAccounts, solved, picker,
-                new RoomCodes(), tx, Clock.fixed(NOW, ZoneOffset.UTC));
+                new RoomCodes(), tx, Clock.fixed(NOW, ZoneOffset.UTC), listener);
 
         room = new Room("ABC234", host, 1200, 1600, 30, NOW);
         when(rooms.findByCode("ABC234")).thenReturn(Optional.of(room));
@@ -106,6 +109,30 @@ class RoomServiceTest {
         assertThat(view.status()).isEqualTo(Room.Status.RUNNING);
         assertThat(view.problem().url()).isEqualTo("https://codeforces.com/problemset/problem/1520/B");
         assertThat(view.endsAt()).isEqualTo(NOW.plusSeconds(30 * 60));
+        verify(listener).battleStarted(eq(room), anyList());
+        verify(listener).roomChanged("ABC234", "started", view);
+    }
+
+    @Test
+    void joiningPublishesAnUpdateButRejoiningDoesNot() {
+        when(members.existsById(new RoomMember.Key(room.getId(), guest))).thenReturn(false);
+        service.join(guest, "abc234");
+        verify(listener).roomChanged(eq("ABC234"), eq("joined"), any());
+
+        when(members.existsById(new RoomMember.Key(room.getId(), host))).thenReturn(true);
+        service.join(host, "ABC234");
+        verify(listener, times(1)).roomChanged(eq("ABC234"), eq("joined"), any());
+    }
+
+    @Test
+    void lastPlayerLeavingAWaitingRoomClosesIt() {
+        when(members.existsById(new RoomMember.Key(room.getId(), host))).thenReturn(true);
+        when(members.findByKeyRoomIdOrderByJoinedAt(room.getId())).thenReturn(List.of());
+
+        service.leave(host, "ABC234");
+
+        verify(rooms).delete(room);
+        verify(listener).roomChanged("ABC234", "closed", null);
     }
 
     @Test

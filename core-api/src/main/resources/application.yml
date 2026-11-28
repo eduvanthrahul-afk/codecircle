@@ -24,6 +24,7 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        max.block.ms: 5000   # fail fast instead of hanging a request when Kafka is down
     consumer:
       group-id: core-api
       auto-offset-reset: earliest
