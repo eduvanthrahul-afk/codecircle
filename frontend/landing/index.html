@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeCircle: 1v1 your friends in DSA</title>
+<meta name="description" content="Make a room, drop a Codeforces problem nobody's solved, race to Accepted. Winner takes the aura.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><rect width='8' height='8' fill='%23000'/><rect x='1' y='1' width='6' height='6' fill='%2339FF14'/><rect x='2' y='2' width='4' height='4' fill='%23000'/><rect x='3' y='3' width='2' height='2' fill='%23FF2E88'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Chakra+Petch:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --void: #000000;
+  --acid: #39FF14;
+  --pink: #FF2E88;
+  --volt: #2E5BFF;
+  --cream: #FFF6D6;
+  --chrome: #B8B8C8;
+
+  --pixel: "Silkscreen", ui-monospace, monospace;
+  --body: "Chakra Petch", system-ui, sans-serif;
+
+  /* type scale: 1.333 (perfect fourth) */
+  --s-1: .8125rem;
+  --s0: 1.0625rem;
+  --s1: 1.4rem;
+  --s2: 1.875rem;
+  --s3: 2.5rem;
+  --s4: clamp(2.3rem, 5.6vw, 5rem);
+
+  --gutter: clamp(1.1rem, 4vw, 3rem);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--void);
+  color: var(--cream);
+  font: 500 var(--s0)/1.55 var(--body);
+  overflow-x: hidden;
+}
+::selection { background: var(--pink); color: var(--void); }
+a { color: var(--acid); }
+:focus-visible { outline: 3px dashed var(--acid); outline-offset: 4px; }
+
+/* ---------- CRT layer: scanlines + vignette over everything ---------- */
+.crt {
+  position: fixed; inset: 0; pointer-events: none; z-index: 90;
+  background:
+    repeating-linear-gradient(to bottom, rgba(255,255,255,.035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);
+  animation: flicker 6s infinite steps(1);
+}
+@keyframes flicker { 0%,100% { opacity: 1 } 47% { opacity: .85 } 48% { opacity: 1 } 73% { opacity: .92 } }
+
+/* ---------- boot: the screen switches on ---------- */
+.boot {
+  position: fixed; inset: 0; z-index: 100; background: var(--void);
+  display: grid; place-items: center; pointer-events: none;
+}
+.boot::before {
+  content: ""; width: 100%; height: 4px; background: var(--cream);
+  box-shadow: 0 0 40px 8px var(--acid);
+  animation: powerOn .9s cubic-bezier(.7,0,.3,1) forwards;
+}
+.boot-text {
+  position: absolute; font: 700 var(--s1) var(--pixel); color: var(--acid);
+  opacity: 0; animation: bootText .9s .15s steps(2) forwards;
+}
+.boot.done { animation: bootOut .35s forwards; }
+@keyframes powerOn {
+  0% { transform: scaleX(0); }
+  40% { transform: scaleX(1); height: 4px; }
+  100% { transform: scaleX(1); height: 100vh; opacity: 0; }
+}
+@keyframes bootText { 0% { opacity: 0 } 50% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes bootOut { to { opacity: 0; visibility: hidden; } }
+
+/* ---------- header ---------- */
+.top {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 1rem;
+  padding: .75rem var(--gutter);
+  background: rgba(0,0,0,.82); backdrop-filter: blur(6px);
+  border-bottom: 2px solid var(--volt);
+}
+.logo { font: 700 var(--s1) var(--pixel); color: var(--cream); text-decoration: none; letter-spacing: -.02em; }
+.logo span { color: var(--acid); }
+.aura { flex: 1; display: flex; align-items: center; gap: .6rem; max-width: 22rem; margin-left: auto; }
+.aura-label { font: 400 var(--s-1) var(--pixel); color: var(--chrome); white-space: nowrap; }
+.aura-bar { flex: 1; height: 14px; border: 2px solid var(--chrome); padding: 2px; }
+.aura-fill {
+  height: 100%; width: 0;
+  background: repeating-linear-gradient(90deg, var(--pink) 0 6px, transparent 6px 8px);
+  transition: width .1s linear;
+}
+
+/* ---------- buttons + form ---------- */
+.btn {
+  font: 700 var(--s0) var(--pixel); text-transform: none;
+  background: var(--pink); color: var(--void);
+  border: 3px solid var(--void); padding: .85rem 1.4rem; cursor: pointer;
+  box-shadow: 5px 5px 0 var(--acid);
+  transition: transform .08s, box-shadow .08s;
+}
+.btn:hover { transform: translate(-2px,-2px); box-shadow: 7px 7px 0 var(--acid); }
+.btn:active { transform: translate(5px,5px); box-shadow: 0 0 0 var(--acid); }
+.btn-sm { font-size: var(--s-1); padding: .55rem .9rem; box-shadow: 3px 3px 0 var(--acid); }
+
+.lockin { display: flex; flex-wrap: wrap; gap: .75rem; max-width: 34rem; }
+.lockin input {
+  flex: 1 1 14rem; min-width: 0;
+  font: 500 var(--s0) var(--body); color: var(--cream);
+  background: transparent; border: 3px solid var(--chrome); padding: .8rem 1rem;
+}
+.lockin input::placeholder { color: #8a8a99; }
+.lockin input:focus-visible { outline: none; border-color: var(--acid); box-shadow: 0 0 0 3px rgba(57,255,20,.25); }
+.form-msg { flex-basis: 100%; margin: 0; min-height: 1.6em; font-size: var(--s-1); }
+.form-msg.ok { color: var(--acid); }
+.form-msg.err { color: var(--pink); }
+
+/* ---------- hero ---------- */
+.hero {
+  position: relative;
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: clamp(2rem, 5vw, 4.5rem); align-items: center;
+  padding: clamp(3rem, 8vw, 6.5rem) var(--gutter) clamp(3rem, 6vw, 5rem);
+  min-height: calc(100vh - 60px);
+}
+.hero h1 {
+  position: relative;
+  font: 700 var(--s4)/.95 var(--pixel); letter-spacing: -.04em;
+  margin: 0 0 1.5rem; color: var(--cream);
+}
+/* chromatic split that tears every few seconds */
+.glitch::before, .glitch::after {
+  content: attr(data-text); position: absolute; inset: 0; pointer-events: none;
+}
+.glitch::before { color: var(--pink); transform: translate(3px, 0); mix-blend-mode: screen; opacity: .85; animation: tear 4.2s infinite steps(1); }
+.glitch::after  { color: var(--volt); transform: translate(-3px, 0); mix-blend-mode: screen; opacity: .85; animation: tear 4.2s .08s infinite steps(1) reverse; }
+@keyframes tear {
+  0%, 86%, 100% { clip-path: inset(0 0 100% 0); }
+  87% { clip-path: inset(12% 0 70% 0); transform: translate(-8px, 0); }
+  89% { clip-path: inset(55% 0 20% 0); transform: translate(10px, 0); }
+  91% { clip-path: inset(30% 0 52% 0); transform: translate(-5px, 0); }
+  93% { clip-path: inset(80% 0 4% 0);  transform: translate(6px, 0); }
+}
+.hero-sub { font-size: var(--s1); line-height: 1.4; max-width: 30ch; margin: 0 0 2rem; color: var(--cream); }
+.hero-sub em { font-style: normal; color: var(--chrome); }
+.hero-note { margin: .2rem 0 0; font-size: var(--s-1); color: #8a8a99; max-width: 46ch; }
+
+/* ---------- arcade cabinet (the live demo) ---------- */
+.cabinet {
+  position: relative;
+  padding: 14px;
+  background: linear-gradient(145deg, #f2f2f8 0%, var(--chrome) 30%, #6d6d7d 55%, #e6e6ee 75%, #8c8c9c 100%);
+  border-radius: 22px 22px 8px 8px;
+  box-shadow: 10px 10px 0 var(--volt), 0 0 60px rgba(46,91,255,.35);
+  transform: rotate(1.5deg);
+}
+.cab-marquee {
+  font: 700 var(--s-1) var(--pixel); text-align: center; color: var(--void);
+  background: var(--acid); padding: .45rem; margin-bottom: 10px; border-radius: 10px 10px 2px 2px;
+}
+.screen {
+  position: relative; overflow: hidden;
+  background: #020b02; border: 4px solid var(--void); border-radius: 10px;
+  padding: 1.1rem 1.1rem 1rem; min-height: 21rem;
+  font-family: var(--pixel); color: var(--acid);
+  box-shadow: inset 0 0 40px rgba(57,255,20,.18);
+}
+.screen::after { /* curved glass glare */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(160deg, rgba(255,255,255,.09) 0%, transparent 35%);
+}
+.match-top { display: flex; justify-content: space-between; font-size: var(--s-1); color: var(--chrome); margin-bottom: .9rem; }
+.timer { color: var(--pink); }
+.problem { font-size: var(--s-1); color: var(--cream); margin-bottom: 1rem; }
+.player { margin-bottom: .9rem; }
+.player-row { display: flex; justify-content: space-between; font-size: var(--s-1); margin-bottom: .3rem; }
+.p2 .player-row { color: var(--pink); }
+.bar { height: 14px; border: 2px solid currentColor; padding: 2px; }
+.p2 .bar { color: var(--pink); }
+.bar-fill { height: 100%; width: 0; background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 8px); transition: width .35s steps(4); }
+.feed { list-style: none; margin: 1rem 0 0; padding: 0; font-size: var(--s-1); height: 5.6rem; overflow: hidden; display: flex; flex-direction: column-reverse; }
+.feed li { animation: feedIn .25s steps(3); color: var(--cream); }
+.feed li.bad { color: var(--pink); }
+.feed li.good { color: var(--acid); }
+@keyframes feedIn { from { transform: translateX(-12px); opacity: 0; } }
+.banner {
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+  background: rgba(0,0,0,.78); font: 700 var(--s2)/1.1 var(--pixel); color: var(--acid);
+  opacity: 0; pointer-events: none; transition: opacity .2s steps(2);
+}
+.banner.show { opacity: 1; }
+.banner small { display: block; font-size: var(--s0); color: var(--pink); margin-top: .5rem; }
+.cab-controls { display: flex; justify-content: center; gap: 18px; padding-top: 12px; }
+.cab-controls i { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--void); background: var(--pink); }
+.cab-controls i:nth-child(2) { background: var(--acid); }
+.cab-controls i:nth-child(3) { background: var(--volt); }
+
+/* ---------- stickers: drag them around ---------- */
+.sticker {
+  position: absolute; z-index: 20;
+  font: 700 var(--s-1) var(--pixel); color: var(--void);
+  padding: .5rem .8rem; border: 3px solid var(--void);
+  box-shadow: 4px 4px 0 var(--void);
+  cursor: grab; user-select: none; touch-action: none;
+  transform: rotate(var(--r, -6deg));
+  transition: box-shadow .1s;
+}
+.sticker.dragging { cursor: grabbing; box-shadow: 10px 10px 0 var(--void); z-index: 30; }
+.s-acid  { background: var(--acid); }
+.s-pink  { background: var(--pink); }
+.s-cream { background: var(--cream); }
+.s-volt  { background: var(--volt); color: var(--cream); }
+.s-chrome { background: linear-gradient(135deg, #fff, var(--chrome) 45%, #fff 60%, #8c8c9c); }
+
+/* ---------- ticker ---------- */
+.ticker {
+  overflow: hidden; border-block: 3px solid var(--void);
+  background: var(--acid); color: var(--void);
+  transform: rotate(-1.2deg) scale(1.02);
+}
+.ticker-track { display: flex; width: max-content; animation: scroll 32s linear infinite; }
+.ticker span { font: 700 var(--s1) var(--pixel); padding: .7rem 1.4rem; white-space: nowrap; }
+.ticker span::after { content: "✦"; margin-left: 2.8rem; color: var(--pink); }
+@keyframes scroll { to { transform: translateX(-50%); } }
+
+/* ---------- sections ---------- */
+section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); }
+.h2 { font: 700 var(--s3)/1 var(--pixel); letter-spacing: -.03em; margin: 0 0 .9rem; max-width: 20ch; }
+.lede { font-size: var(--s1); line-height: 1.4; max-width: 40ch; margin: 0 0 2.6rem; color: var(--chrome); }
+
+/* mode select: arcade character-select screen */
+.modes { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.mode-list { display: grid; gap: .8rem; }
+.mode-btn {
+  display: flex; align-items: center; gap: .8rem; text-align: left;
+  font: 700 var(--s0) var(--pixel); color: var(--cream);
+  background: transparent; border: 3px solid #3a3a46; padding: 1rem; cursor: pointer;
+}
+.mode-btn::before { content: "▶"; color: var(--acid); visibility: hidden; }
+.mode-btn[aria-selected="true"] { border-color: var(--acid); background: rgba(57,255,20,.08); }
+.mode-btn[aria-selected="true"]::before { visibility: visible; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.mode-btn:hover { border-color: var(--pink); }
+.mode-screen {
+  position: relative; min-height: 22rem; padding: clamp(1.4rem, 3vw, 2.4rem);
+  border: 3px solid var(--pink); background: #07020a;
+  box-shadow: -8px 8px 0 var(--pink);
+}
+.mode-screen.switching { animation: rgbShift .28s steps(3); }
+@keyframes rgbShift {
+  0% { filter: none; transform: none; }
+  33% { filter: hue-rotate(90deg) saturate(3); transform: translateX(-6px) skewX(4deg); }
+  66% { filter: hue-rotate(-90deg); transform: translateX(6px) skewX(-3deg); }
+  100% { filter: none; transform: none; }
+}
+.mode-panel h3 { font: 700 var(--s2)/1.05 var(--pixel); margin: 0 0 1rem; color: var(--acid); }
+.mode-panel p { margin: 0 0 1rem; max-width: 46ch; }
+.mode-panel ul { margin: 1.2rem 0 0; padding: 0; list-style: none; display: grid; gap: .5rem; }
+.mode-panel li::before { content: "+ "; color: var(--pink); font-family: var(--pixel); }
+.mode-art { font: 400 var(--s-1)/1.25 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--volt); white-space: pre; margin: 1.6rem 0 0; overflow-x: auto; }
+.keys-hint { font-size: var(--s-1); color: #8a8a99; margin-top: 1rem; }
+kbd { font-family: var(--pixel); border: 2px solid #5a5a68; padding: 0 .35rem; }
+
+/* steps: a real sequence, so numbers earn their place */
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; counter-reset: step; }
+.step {
+  counter-increment: step; position: relative;
+  padding: 1.6rem 1.4rem 1.8rem; border: 3px solid var(--cream); margin-left: -3px;
+  background: var(--void);
+}
+.step:nth-child(even) { transform: translateY(1.4rem); }
+.step::before {
+  content: counter(step); display: block;
+  font: 700 var(--s3)/1 var(--pixel); color: var(--pink); margin-bottom: .8rem;
+}
+.step h3 { font: 700 var(--s0)/1.2 var(--pixel); margin: 0 0 .5rem; color: var(--acid); }
+.step p { margin: 0; font-size: var(--s-1); color: var(--chrome); line-height: 1.5; }
+
+/* faq */
+.faq { max-width: 46rem; }
+.faq details { border-bottom: 3px dotted #3a3a46; }
+.faq summary {
+  list-style: none; cursor: pointer; padding: 1.2rem 0;
+  font: 700 var(--s0) var(--pixel); display: flex; justify-content: space-between; gap: 1rem;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--acid); }
+.faq details[open] summary::after { content: "−"; color: var(--pink); }
+.faq details p { margin: 0 0 1.3rem; max-width: 60ch; color: var(--chrome); }
+
+/* final cta */
+.coin { text-align: left; border-top: 3px solid var(--volt); position: relative; overflow: hidden; }
+.coin-title { font: 700 clamp(2.4rem, 9vw, 7rem)/.9 var(--pixel); letter-spacing: -.05em; margin: 0 0 1.4rem; color: var(--acid); }
+.coin-title .blink { animation: blink 1.1s steps(1) infinite; color: var(--pink); }
+.coin p { font-size: var(--s1); max-width: 34ch; color: var(--cream); margin: 0 0 2rem; }
+
+footer {
+  padding: 2rem var(--gutter) 3rem; display: flex; flex-wrap: wrap; gap: 1rem 2rem;
+  justify-content: space-between; font-size: var(--s-1); color: #8a8a99;
+  border-top: 2px solid #1d1d24;
+}
+
+/* overlays */
+#fx { position: fixed; inset: 0; pointer-events: none; z-index: 80; }
+.toast {
+  position: fixed; left: 50%; bottom: 1.6rem; z-index: 95;
+  transform: translate(-50%, 200%); transition: transform .3s cubic-bezier(.2,1.6,.4,1);
+  font: 700 var(--s0) var(--pixel); background: var(--acid); color: var(--void);
+  border: 3px solid var(--void); box-shadow: 6px 6px 0 var(--pink); padding: .8rem 1.2rem;
+}
+.toast.show { transform: translate(-50%, 0); }
+body.god { filter: invert(1) hue-rotate(180deg); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; min-height: 0; }
+  .cabinet { transform: none; max-width: 30rem; }
+  .modes { grid-template-columns: 1fr; }
+  .mode-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mode-btn { font-size: var(--s-1); padding: .8rem .6rem; }
+  .steps { grid-template-columns: 1fr 1fr; }
+  .step:nth-child(even) { transform: none; }
+  .step { margin: -3px 0 0 -3px; }
+  .aura-label { display: none; }
+}
+@media (max-width: 560px) {
+  .sticker { display: none; }
+  .sticker.keep { display: block; top: auto !important; bottom: 1.5rem; right: 1.2rem !important; }
+  .steps { grid-template-columns: 1fr; }
+  .mode-list { grid-template-columns: 1fr; }
+  .top .btn-sm { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+  .boot { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="boot" aria-hidden="true"><span class="boot-text">insert coin_</span></div>
+<div class="crt" aria-hidden="true"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<header class="top">
+  <a class="logo" href="#top">code<span>circle</span></a>
+  <div class="aura" aria-hidden="true">
+    <span class="aura-label">aura</span>
+    <div class="aura-bar"><div class="aura-fill" id="auraFill"></div></div>
+  </div>
+  <a class="btn btn-sm" href="#join">Lock in</a>
+</header>
+
+<main id="top">
+
+<!-- ================= HERO ================= -->
+<section class="hero" aria-labelledby="heroTitle">
+  <div>
+    <h1 id="heroTitle" class="glitch" data-text="your rizz is mid. your DSA doesn't have to be.">your rizz is mid. your DSA doesn't have to be.</h1>
+    <p class="hero-sub">1v1 your friends on Codeforces problems, live. First Accepted takes the aura. <em>Losing is just a skill issue (temporary).</em></p>
+
+    <form class="lockin" id="heroForm" novalidate>
+      <label class="sr-only" for="heroEmail">Email</label>
+      <input id="heroEmail" type="email" name="email" placeholder="your@email.fr" autocomplete="email" required>
+      <button class="btn" type="submit">Lock in</button>
+      <p class="form-msg" role="status" aria-live="polite"></p>
+    </form>
+    <p class="hero-note">Waitlist is open. No spam, no cap. We email you once, when the beta drops.</p>
+  </div>
+
+  <div class="cabinet" aria-label="Demo match playing on loop">
+    <div class="cab-marquee">demo match, not real players</div>
+    <div class="screen">
+      <div class="match-top"><span>room K7PX3M</span><span class="timer" id="timer">29:59</span></div>
+      <div class="problem" id="problem">problem: Two Pointers Moment (1400)</div>
+
+      <div class="player p1">
+        <div class="player-row"><span>you</span><span id="p1t">0/12</span></div>
+        <div class="bar"><div class="bar-fill" id="p1b"></div></div>
+      </div>
+      <div class="player p2">
+        <div class="player-row"><span>xX_dp_demon_Xx</span><span id="p2t">0/12</span></div>
+        <div class="bar"><div class="bar-fill" id="p2b"></div></div>
+      </div>
+
+      <ul class="feed" id="feed" aria-live="off"></ul>
+      <div class="banner" id="banner" aria-hidden="true"></div>
+    </div>
+    <div class="cab-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+  </div>
+
+  <!-- stickers: decorative, draggable -->
+  <span class="sticker s-pink keep" style="--r:-8deg; top:6%; right:42%;" aria-hidden="true">no cap</span>
+  <span class="sticker s-acid" style="--r:7deg; bottom:2%; left:22%;" aria-hidden="true">+1000 aura</span>
+  <span class="sticker s-chrome" style="--r:-4deg; bottom:4%; left:38%;" aria-hidden="true">it's giving O(n log n)</span>
+  <span class="sticker s-volt" style="--r:10deg; top:12%; right:3%;" aria-hidden="true">skill issue</span>
+  <span class="sticker s-cream" style="--r:-12deg; top:52%; right:44%;" aria-hidden="true">drag me bestie</span>
+</section>
+
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track" id="tickerTrack">
+    <span>WA on test 4 💀</span><span>ACCEPTED, she ate</span><span>+24 aura</span><span>that greedy was goated</span><span>rating −12, we don't talk about it</span><span>main character energy</span><span>TLE? touch grass, then optimize</span><span>lowkey cooked, highkey learning</span>
+  </div>
+</div>
+
+<!-- ================= MODES ================= -->
+<section aria-labelledby="modesTitle">
+  <h2 class="h2" id="modesTitle">select your mode</h2>
+  <p class="lede">Three ways to farm aura. Pick one, no wrong answers (except not picking).</p>
+
+  <div class="modes">
+    <div class="mode-list" role="tablist" aria-label="Game modes">
+      <button class="mode-btn" role="tab" id="tab-battle" aria-controls="panel" aria-selected="true">Friend battle</button>
+      <button class="mode-btn" role="tab" id="tab-ranked" aria-controls="panel" aria-selected="false" tabindex="-1">Ranked 1v1</button>
+      <button class="mode-btn" role="tab" id="tab-study" aria-controls="panel" aria-selected="false" tabindex="-1">Study room</button>
+    </div>
+
+    <div class="mode-screen" id="panel" role="tabpanel" aria-labelledby="tab-battle" tabindex="0">
+      <div class="mode-panel" id="panelBody"></div>
+    </div>
+  </div>
+  <p class="keys-hint">Pro gamer move: use <kbd>←</kbd> <kbd>→</kbd> to switch modes.</p>
+</section>
+
+<!-- ================= HOW A ROUND GOES ================= -->
+<section aria-labelledby="stepsTitle">
+  <h2 class="h2" id="stepsTitle">how a round goes</h2>
+  <p class="lede">From "bet, 1v1 me" to bragging rights in four moves.</p>
+  <ol class="steps" role="list">
+    <li class="step"><h3>Make a room</h3><p>Pick a rating range and a timer. You get a 6-letter code. That's the whole setup.</p></li>
+    <li class="step"><h3>Send the code</h3><p>Drop it in the group chat. Up to 8 people can pull up.</p></li>
+    <li class="step"><h3>Problem drops</h3><p>We pick a Codeforces problem nobody in the room has solved. No "I've seen this one" excuses.</p></li>
+    <li class="step"><h3>First AC wins</h3><p>Solve it on Codeforces. Every verdict shows up live in the room. Winner takes the aura and the rating.</p></li>
+  </ol>
+</section>
+
+<!-- ================= FAQ ================= -->
+<section aria-labelledby="faqTitle">
+  <h2 class="h2" id="faqTitle">sus questions, answered</h2>
+  <div class="faq">
+    <details>
+      <summary>Is it free?</summary>
+      <p>Yes. Free while in beta, and battles with friends stay free. We're not about to paywall your aura.</p>
+    </details>
+    <details>
+      <summary>Does it work with LeetCode?</summary>
+      <p>Not right now. Battles use Codeforces problems, because Codeforces has an official API we can use to see your verdicts. You solve on Codeforces as usual; CodeCircle runs the room, timer and leaderboard.</p>
+    </details>
+    <details>
+      <summary>How do you know it's really my account?</summary>
+      <p>When you link your handle, you submit code that fails to compile to one specific problem. Only the account owner can do that, so nobody can farm wins on your name.</p>
+    </details>
+    <details>
+      <summary>I'm lowkey bad at DSA. Will I get cooked?</summary>
+      <p>Ranked matches you with people near your rating, and study rooms have a shared editor and whiteboard so the homie can explain DP without a crashout. Everyone starts somewhere.</p>
+    </details>
+    <details>
+      <summary>Can I lose rating?</summary>
+      <p>In ranked, yes. That's what makes the wins hit. Friend battles don't touch your rating, so go wild.</p>
+    </details>
+  </div>
+</section>
+
+<!-- ================= FINAL CTA ================= -->
+<section class="coin" id="join" aria-labelledby="coinTitle">
+  <h2 class="coin-title" id="coinTitle">insert coin<span class="blink">_</span></h2>
+  <p>Get on the waitlist and be first in line when battles go live. Main character behavior.</p>
+  <form class="lockin" id="footForm" novalidate>
+    <label class="sr-only" for="footEmail">Email</label>
+    <input id="footEmail" type="email" name="email" placeholder="your@email.fr" autocomplete="email" required>
+    <button class="btn" type="submit">Lock in</button>
+    <p class="form-msg" role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+</main>
+
+<footer>
+  <span>© 2026 CodeCircle. Built by a competitive programmer, for the squad.</span>
+  <span>Problems via the <a href="https://codeforces.com/apiHelp">Codeforces API</a>. Not affiliated with Codeforces, fr.</span>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (s, r = document) => r.querySelector(s);
+
+  /* ---------- boot ---------- */
+  const boot = $(".boot");
+  setTimeout(() => boot.classList.add("done"), reduced ? 0 : 950);
+
+  /* ---------- toast ---------- */
+  const toastEl = $("#toast");
+  let toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+  }
+
+  /* ---------- aura meter = scroll progress ---------- */
+  const auraFill = $("#auraFill");
+  let maxed = false;
+  function onScroll() {
+    const h = document.documentElement;
+    const p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight);
+    auraFill.style.width = (p * 100).toFixed(1) + "%";
+    if (p > .985 && !maxed) { maxed = true; toast("aura maxed. you read the whole thing, W."); }
+  }
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ---------- fx canvas: cursor trail + confetti ---------- */
+  const cv = $("#fx"), ctx = cv.getContext("2d");
+  let parts = [], raf = 0;
+  function size() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); }
+  size(); addEventListener("resize", size);
+  const COLORS = ["#39FF14", "#FF2E88", "#2E5BFF", "#FFF6D6"];
+  function tick() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    parts = parts.filter(p => p.life > 0);
+    for (const p of parts) {
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life -= 1;
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.fillStyle = p.c;
+      ctx.fillRect(Math.round(p.x / 4) * 4, Math.round(p.y / 4) * 4, p.s, p.s); // snap to a 4px grid: pixel look
+    }
+    ctx.globalAlpha = 1;
+    raf = parts.length ? requestAnimationFrame(tick) : 0;
+  }
+  function spawn(p) { parts.push(p); if (!raf) raf = requestAnimationFrame(tick); }
+
+  if (!reduced && matchMedia("(pointer: fine)").matches) {
+    let last = 0;
+    addEventListener("pointermove", e => {
+      const now = performance.now();
+      if (now - last < 28) return;
+      last = now;
+      spawn({ x: e.clientX, y: e.clientY, vx: 0, vy: .25, g: 0, s: 6, c: COLORS[(now / 90 | 0) % 2], life: 22, max: 22 });
+    });
+  }
+  function confetti(x, y) {
+    if (reduced) return;
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 7;
+      spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, g: .22, s: 4 + (Math.random() * 3 | 0) * 4,
+              c: COLORS[i % 4], life: 70 + Math.random() * 30 | 0, max: 100 });
+    }
+  }
+
+  /* ---------- waitlist forms ----------
+     No backend yet: saves locally. To go live, POST the email to the
+     core-api waitlist endpoint inside submit() instead of localStorage. */
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  function wire(form) {
+    const input = form.querySelector("input"), msg = form.querySelector(".form-msg"), btn = form.querySelector("button");
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const email = input.value.trim();
+      if (!EMAIL.test(email)) {
+        msg.className = "form-msg err";
+        msg.textContent = "That email is lowkey broken. Check the @ and the dot.";
+        input.focus();
+        return;
+      }
+      const list = JSON.parse(localStorage.getItem("cc-waitlist") || "[]");
+      const already = list.includes(email);
+      if (!already) { list.push(email); localStorage.setItem("cc-waitlist", JSON.stringify(list)); }
+      msg.className = "form-msg ok";
+      msg.textContent = already ? "You're already locked in. Patience is also aura." : "Locked in. +1000 aura. We'll email you when the beta drops.";
+      btn.textContent = "Locked in";
+      const r = btn.getBoundingClientRect();
+      confetti(r.left + r.width / 2, r.top + r.height / 2);
+      input.value = "";
+    });
+  }
+  document.querySelectorAll(".lockin").forEach(wire);
+
+  /* ---------- draggable stickers ---------- */
+  document.querySelectorAll(".sticker").forEach(st => {
+    let sx, sy, ox, oy;
+    st.addEventListener("pointerdown", e => {
+      st.setPointerCapture(e.pointerId);
+      st.classList.add("dragging");
+      const parent = st.offsetParent.getBoundingClientRect(), r = st.getBoundingClientRect();
+      // switch to top/left positioning so dragging is predictable
+      st.style.left = (r.left - parent.left) + "px"; st.style.top = (r.top - parent.top) + "px";
+      st.style.right = "auto"; st.style.bottom = "auto";
+      sx = e.clientX; sy = e.clientY; ox = parseFloat(st.style.left); oy = parseFloat(st.style.top);
+    });
+    st.addEventListener("pointermove", e => {
+      if (!st.classList.contains("dragging")) return;
+      st.style.left = ox + e.clientX - sx + "px";
+      st.style.top = oy + e.clientY - sy + "px";
+      st.style.setProperty("--r", ((e.clientX - sx) / 18).toFixed(1) + "deg");
+    });
+    const drop = () => st.classList.remove("dragging");
+    st.addEventListener("pointerup", drop);
+    st.addEventListener("pointercancel", drop);
+  });
+
+  /* ---------- the demo match ---------- */
+  const PROBLEMS = [
+    ["Two Pointers Moment", 1400], ["Greedy But Make It Hard", 1600],
+    ["Binary Search On Vibes", 1500], ["DP Era", 1800], ["Graph Gaslighting", 1700]
+  ];
+  const TESTS = 12;
+  const feed = $("#feed"), banner = $("#banner"), timerEl = $("#timer");
+  const p1 = { t: $("#p1t"), b: $("#p1b"), passed: 0 }, p2 = { t: $("#p2t"), b: $("#p2b"), passed: 0 };
+  let secs = 30 * 60, round = 0, timers = [];
+
+  function log(text, cls = "") {
+    const li = document.createElement("li");
+    li.textContent = text; if (cls) li.className = cls;
+    feed.prepend(li);
+    while (feed.children.length > 4) feed.lastChild.remove();
+  }
+  function setP(p, n) { p.passed = n; p.t.textContent = n + "/" + TESTS; p.b.style.width = (n / TESTS * 100) + "%"; }
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+
+  setInterval(() => {
+    secs = Math.max(0, secs - 7);
+    timerEl.textContent = String(secs / 60 | 0).padStart(2, "0") + ":" + String(secs % 60).padStart(2, "0");
+  }, 1000);
+
+  function playRound() {
+    timers.forEach(clearTimeout); timers = [];
+    const [name, rating] = PROBLEMS[round++ % PROBLEMS.length];
+    $("#problem").textContent = `problem: ${name} (${rating})`;
+    banner.classList.remove("show");
+    feed.innerHTML = ""; setP(p1, 0); setP(p2, 0); secs = 30 * 60;
+
+    const youWin = round % 2 === 1;
+    const script = youWin ? [
+      [900,  () => log("match started. gl, no excuses")],
+      [2200, () => { setP(p2, 4); log("xX_dp_demon_Xx: WA on test 5", "bad"); }],
+      [3600, () => { setP(p1, 7); log("you: WA on test 8 💀", "bad"); }],
+      [5200, () => { setP(p2, 9); log("xX_dp_demon_Xx: TLE on test 10", "bad"); }],
+      [6800, () => { setP(p1, 12); log("you: ACCEPTED", "good"); }],
+      [7300, () => { banner.innerHTML = "W secured<small>+24 aura, rating 1503 → 1527</small>"; banner.classList.add("show"); }],
+    ] : [
+      [900,  () => log("match started. gl, no excuses")],
+      [2400, () => { setP(p1, 3); log("you: WA on test 4 💀", "bad"); }],
+      [3900, () => { setP(p2, 8); log("xX_dp_demon_Xx: WA on test 9", "bad"); }],
+      [5400, () => { setP(p1, 10); log("you: TLE on test 11, so close", "bad"); }],
+      [6600, () => { setP(p2, 12); log("xX_dp_demon_Xx: ACCEPTED", "good"); }],
+      [7100, () => { banner.innerHTML = "L, but it's lore<small>−9 aura. rematch?</small>"; banner.classList.add("show"); }],
+    ];
+    script.forEach(([ms, fn]) => later(ms, fn));
+    later(10500, playRound);
+  }
+  if (reduced) {
+    setP(p1, 12); setP(p2, 9);
+    log("you: ACCEPTED", "good"); log("xX_dp_demon_Xx: TLE on test 10", "bad");
+  } else {
+    setTimeout(playRound, 1000);
+  }
+
+  /* ---------- mode select ---------- */
+  const MODES = {
+    battle: {
+      title: "Friend battle",
+      body: "Pull up with the squad. Make a room, send the code, and everyone gets the same unsolved Codeforces problem. The group chat finally has receipts.",
+      perks: ["Up to 8 players per room", "Problem nobody in the room has solved", "Live verdicts: every WA, everyone sees it", "Doesn't touch your rating, so go feral"],
+      art: "  ┌──────┐   ┌──────┐   ┌──────┐\n  │ you  │ vs│ bro  │ vs│ bro2 │\n  └──┬───┘   └──┬───┘   └──┬───┘\n     └─────► [ 1600 ] ◄────┘\n           first AC = W"
+    },
+    ranked: {
+      title: "Ranked 1v1",
+      body: "Hit queue and we match you with someone near your rating. Win and your rating goes up, lose and it's character development. No smurfing, we see you.",
+      perks: ["Matched by rating; the range widens the longer you wait", "Elo-style rating: beating stronger players pays more", "Global, friends and college leaderboards", "Ranks from Bronze to Diamond"],
+      art: "  queue ▓▓▓▓▓▓▓▓░░░░  searching…\n  you  1503  ◄── ±50 ──►  1521 them\n\n  ★ BRONZE ★ SILVER ★ GOLD ★ DIAMOND"
+    },
+    study: {
+      title: "Study room",
+      body: "Same room, no pressure. One shared code editor everyone types in live, a Run button, and an infinite whiteboard to draw the DP table until it clicks.",
+      perks: ["Shared live editor with everyone's cursors", "Run code in Java, C++ or Python", "Infinite whiteboard for trees, graphs and DP tables", "Host can lock the board to teach"],
+      art: "  ┌─ editor ─────────┐ ┌─ board ──────┐\n  │ dp[i] = max(...) │ │   (1)        │\n  │ ▌priya           │ │  /   \\       │\n  └──────────────────┘ │(2)   (3)     │\n   ▶ run: 4  12ms      └──────────────┘"
+    }
+  };
+  const tabs = [...document.querySelectorAll(".mode-btn")];
+  const panel = $("#panel"), body = $("#panelBody");
+  function render(key) {
+    const m = MODES[key];
+    body.innerHTML = "";
+    const h = document.createElement("h3"); h.textContent = m.title;
+    const p = document.createElement("p"); p.textContent = m.body;
+    const ul = document.createElement("ul");
+    m.perks.forEach(t => { const li = document.createElement("li"); li.textContent = t; ul.append(li); });
+    const art = document.createElement("pre"); art.className = "mode-art"; art.setAttribute("aria-hidden", "true"); art.textContent = m.art;
+    body.append(h, p, ul, art);
+  }
+  function select(i, focus) {
+    tabs.forEach((t, j) => { t.setAttribute("aria-selected", j === i); t.tabIndex = j === i ? 0 : -1; });
+    panel.setAttribute("aria-labelledby", tabs[i].id);
+    panel.classList.remove("switching"); void panel.offsetWidth; panel.classList.add("switching");
+    render(tabs[i].id.replace("tab-", ""));
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => select(i));
+    t.addEventListener("keydown", e => {
+      const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (k) { e.preventDefault(); select((i + k + tabs.length) % tabs.length, true); }
+    });
+  });
+  render("battle");
+
+  /* ---------- konami code: god mode ---------- */
+  const KONAMI = ["ArrowUp","ArrowUp","ArrowDown","ArrowDown","ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"];
+  let k = 0;
+  addEventListener("keydown", e => {
+    k = (e.key === KONAMI[k] || e.key.toLowerCase() === KONAMI[k]) ? k + 1 : (e.key === KONAMI[0] ? 1 : 0);
+    if (k === KONAMI.length) {
+      k = 0;
+      const on = document.body.classList.toggle("god");
+      toast(on ? "god mode unlocked. aura: infinite" : "back to mortal mode");
+      confetti(innerWidth / 2, innerHeight / 2);
+    }
+  });
+
+  /* duplicate ticker content so the loop is seamless */
+  const track = $("#tickerTrack");
+  track.innerHTML += track.innerHTML;
+})();
+</script>
+</body>
+</html>
