@@ -1,0 +1,25 @@
+{
+  "name": "codecircle-collab-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Yjs sync for CodeCircle study rooms: shared editor and whiteboard",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "lib0": "^0.2.120",
+    "redis": "^6.4.0",
+    "ws": "^8.23.1",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "y-websocket": "^3.1.0"
+  }
+}
