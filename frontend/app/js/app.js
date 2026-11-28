@@ -2,6 +2,7 @@
 
 import { api, session, whenLoggedOut, ApiError, toDate } from "./api.js";
 import { connectRoom } from "./live.js";
+import { studyView } from "./study.js";
 
 const view = document.getElementById("view");
 const nav = document.getElementById("nav");
@@ -213,6 +214,11 @@ async function lobbyView() {
           <p class="hint">Six characters. Your friend has it.</p>
           <button class="btn btn-wide btn-alt" type="submit">Join room</button>
         </form>
+        <div class="panel card study-card">
+          <p class="caption">Study room</p>
+          <p>No clock. A shared editor everyone types in, and an endless whiteboard to work it out together.</p>
+          <button class="btn btn-wide btn-ghost" data-action="study" type="button">Open a study room</button>
+        </div>
       </div>
     </section>`;
 
@@ -228,6 +234,10 @@ async function lobbyView() {
         go(`#/room/${room.code}`);
       } catch (e) { err.textContent = errorText(e); }
     },
+    study: (b) => busy(b, "Opening…", async () => {
+      try { const room = await api.createStudyRoom(); go(`#/study/${room.code}`); }
+      catch (e) { toast(errorText(e), "bad"); }
+    }),
     join: (form, data) => {
       const code = String(data.get("code") || "").trim().toUpperCase();
       if (!/^[A-Z0-9]{6}$/.test(code)) { toast("Room codes are 6 letters and digits.", "bad"); return; }
@@ -365,6 +375,7 @@ async function roomView(code) {
     }
     throw e;
   }
+  if (state.room.kind === "STUDY") { go(`#/study/${code}`); return; }
 
   const isMember = () => state.room?.members.some((m) => m.userId === me);
   if (!isMember() && state.room.status === "WAITING") {
@@ -555,6 +566,8 @@ const routes = [
   [/^#\/signup$/, () => authView("signup"), true],
   [/^#\/link$/, linkView],
   [/^#\/room\/([A-Za-z0-9]{6})$/, (m) => roomView(m[1].toUpperCase())],
+  [/^#\/study\/([A-Za-z0-9]{6})$/, (m) => studyView(m[1].toUpperCase(),
+    { view, esc, toast, go, onLeave, bind, busy, errorText })],
   [/^#\/$/, lobbyView],
 ];
 

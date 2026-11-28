@@ -7,7 +7,8 @@ const origins = (env.ALLOWED_ORIGINS || "http://localhost:*,http://127.0.0.1:*")
 
 let redis = null;
 if (env.REDIS_URL !== "") {
-  const client = createClient({ url: env.REDIS_URL || "redis://localhost:6379" });
+  // RESP2 works with every Redis version (RESP3 needs Redis 6+).
+  const client = createClient({ url: env.REDIS_URL || "redis://localhost:6379", RESP: 2 });
   client.on("error", (e) => console.warn("redis:", e.message));
   await client.connect();
   const subscriber = client.duplicate();

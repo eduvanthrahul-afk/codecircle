@@ -11,7 +11,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Patrick+Hand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 <!-- Where the backend runs. Change this when deploying. -->
-<script>window.CODECIRCLE_API = window.CODECIRCLE_API || "http://localhost:8080";</script>
+<script>
+  window.CODECIRCLE_API = window.CODECIRCLE_API || "http://localhost:8080";
+  window.CODECIRCLE_COLLAB = window.CODECIRCLE_COLLAB || "ws://localhost:1234";
+</script>
 <script type="module" src="js/app.js"></script>
 </head>
 <body>

@@ -81,6 +81,9 @@ export const api = {
 
   createRoom: (minRating, maxRating, durationMinutes) =>
     request("POST", "/api/rooms", { minRating, maxRating, durationMinutes }),
+  createStudyRoom: () => request("POST", "/api/rooms", { kind: "STUDY" }),
+  lockWhiteboard: (code, locked) =>
+    request("POST", `/api/rooms/${encodeURIComponent(code)}/whiteboard-lock`, { locked }),
   room: (code) => request("GET", `/api/rooms/${encodeURIComponent(code)}`),
   joinRoom: (code) => request("POST", `/api/rooms/${encodeURIComponent(code)}/join`),
   leaveRoom: (code) => request("POST", `/api/rooms/${encodeURIComponent(code)}/leave`),

@@ -126,3 +126,26 @@ JSON event per change: `{"type": "...", "room": {...}, "detail": {...}}`. Client
 send `ping` and get `pong`. An instance subscribes to `room:{code}` only while it has a
 socket in that room. Each socket has a bounded send buffer (256 KB / 5 s); a client that
 can't keep up is disconnected so it can't slow the rest of the room.
+
+## Study rooms (implemented)
+
+```
+browser ── y-websocket ──► collab-server (Node) ── GET /api/rooms/{code} ──► core-api   (auth + membership, on connect)
+   │                          │   ▲
+   │                          │   └── Redis SUBSCRIBE room:{code}   (lock changes, members leaving, room closed)
+   │                          └────── Redis SET collab:doc:{code}/{code|board}   (state, debounced 2 s, 7-day TTL)
+   └── REST + /ws/rooms/{code} ──► core-api   (create, join, leave, lock)
+```
+
+- Two Yjs documents per room: `{code}/code` (Y.Text + language) and `{code}/board`
+  (Y.Array of strokes). They are separate so the whiteboard can be locked without
+  locking the editor.
+- **Teaching lock is enforced on the server.** While locked, the collab server drops
+  every sync write from non-hosts on the board document; reads (sync step 1) still work.
+- Strokes are only committed on pointer-up. The stroke in progress and each pointer
+  travel through Yjs awareness (not the document), so others see drawing live and the
+  document only holds finished strokes.
+- The client turns off y-websocket's BroadcastChannel sync, so tabs in the same browser
+  can't sync past the server (and past the lock).
+- **Run button:** not built yet. Running untrusted code needs the Docker sandbox
+  (judge-worker), which comes next.

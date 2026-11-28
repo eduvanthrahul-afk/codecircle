@@ -1,6 +1,6 @@
 // Zero-dependency static server for local development.
-//   node frontend/serve.js            -> http://localhost:5173 (app), /landing/ for the landing page
-//   PORT=3000 node frontend/serve.js
+//   node frontend/serve.cjs            -> http://localhost:5173 (app), /landing/ for the landing page
+//   PORT=3000 node frontend/serve.cjs
 const http = require("http");
 const fs = require("fs");
 const path = require("path");

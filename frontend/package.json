@@ -1,0 +1,23 @@
+{
+  "name": "codecircle-frontend",
+  "private": true,
+  "description": "The app is plain HTML/CSS/JS. npm is only used to build the editor/collab vendor bundle.",
+  "type": "module",
+  "scripts": {
+    "build:vendor": "esbuild vendor-src/collab.js --bundle --format=esm --minify --target=es2022 --outfile=app/vendor/collab.js",
+    "serve": "node serve.cjs"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-java": "^6.0.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "codemirror": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "y-codemirror.next": "^0.3.6",
+    "y-websocket": "^3.1.0",
+    "yjs": "^13.6.33"
+  }
+}
