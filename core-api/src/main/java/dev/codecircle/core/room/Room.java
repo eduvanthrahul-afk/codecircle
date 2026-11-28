@@ -1,0 +1,112 @@
+package dev.codecircle.core.room;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name = "rooms")
+public class Room {
+
+    public enum Status { WAITING, RUNNING, FINISHED }
+
+    @Id
+    private UUID id;
+
+    @Column(nullable = false, unique = true, length = 8)
+    private String code;
+
+    @Column(name = "host_id", nullable = false)
+    private UUID hostId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private Status status;
+
+    @Column(name = "min_rating", nullable = false)
+    private int minRating;
+
+    @Column(name = "max_rating", nullable = false)
+    private int maxRating;
+
+    @Column(name = "duration_minutes", nullable = false)
+    private int durationMinutes;
+
+    @Column(name = "problem_contest_id")
+    private Integer problemContestId;
+
+    @Column(name = "problem_index", length = 10)
+    private String problemIndex;
+
+    @Column(name = "problem_name")
+    private String problemName;
+
+    @Column(name = "problem_rating")
+    private Integer problemRating;
+
+    @Column(name = "started_at")
+    private Instant startedAt;
+
+    @Column(name = "ends_at")
+    private Instant endsAt;
+
+    @Column(name = "winner_id")
+    private UUID winnerId;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    protected Room() {
+        // for JPA
+    }
+
+    public Room(String code, UUID hostId, int minRating, int maxRating, int durationMinutes, Instant now) {
+        this.id = UUID.randomUUID();
+        this.code = code;
+        this.hostId = hostId;
+        this.status = Status.WAITING;
+        this.minRating = minRating;
+        this.maxRating = maxRating;
+        this.durationMinutes = durationMinutes;
+        this.createdAt = now;
+    }
+
+    public void start(ProblemPicker.Picked problem, Instant now) {
+        this.problemContestId = problem.contestId();
+        this.problemIndex = problem.index();
+        this.problemName = problem.name();
+        this.problemRating = problem.rating();
+        this.startedAt = now;
+        this.endsAt = now.plusSeconds(durationMinutes * 60L);
+        this.status = Status.RUNNING;
+    }
+
+    public void finish(UUID winnerId) {
+        this.status = Status.FINISHED;
+        this.winnerId = winnerId;
+    }
+
+    public void transferHost(UUID newHost) { this.hostId = newHost; }
+
+    public UUID getId() { return id; }
+    public String getCode() { return code; }
+    public UUID getHostId() { return hostId; }
+    public Status getStatus() { return status; }
+    public int getMinRating() { return minRating; }
+    public int getMaxRating() { return maxRating; }
+    public int getDurationMinutes() { return durationMinutes; }
+    public Integer getProblemContestId() { return problemContestId; }
+    public String getProblemIndex() { return problemIndex; }
+    public String getProblemName() { return problemName; }
+    public Integer getProblemRating() { return problemRating; }
+    public Instant getStartedAt() { return startedAt; }
+    public Instant getEndsAt() { return endsAt; }
+    public UUID getWinnerId() { return winnerId; }
+    public Instant getCreatedAt() { return createdAt; }
+}

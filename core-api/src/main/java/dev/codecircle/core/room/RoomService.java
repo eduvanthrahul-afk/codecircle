@@ -1,0 +1,221 @@
+package dev.codecircle.core.room;
+
+import dev.codecircle.core.codeforces.CfSolvedCache;
+import dev.codecircle.core.codeforces.CodeforcesException;
+import dev.codecircle.core.codeforces.link.CfAccount;
+import dev.codecircle.core.codeforces.link.CfAccountRepository;
+import dev.codecircle.core.common.ApiException;
+import dev.codecircle.core.user.User;
+import dev.codecircle.core.user.UserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+public class RoomService {
+
+    public static final int MAX_MEMBERS = 8;
+    public static final int MIN_PLAYERS_TO_START = 2;
+    static final int MIN_RATING = 800, MAX_RATING = 3500;
+    static final int MIN_DURATION = 10, MAX_DURATION = 120;
+
+    private final RoomRepository rooms;
+    private final RoomMemberRepository members;
+    private final UserRepository users;
+    private final CfAccountRepository cfAccounts;
+    private final CfSolvedCache solvedCache;
+    private final ProblemPicker picker;
+    private final RoomCodes codes;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+
+    public RoomService(RoomRepository rooms, RoomMemberRepository members, UserRepository users,
+                       CfAccountRepository cfAccounts, CfSolvedCache solvedCache, ProblemPicker picker,
+                       RoomCodes codes, TransactionTemplate tx, Clock clock) {
+        this.rooms = rooms;
+        this.members = members;
+        this.users = users;
+        this.cfAccounts = cfAccounts;
+        this.solvedCache = solvedCache;
+        this.picker = picker;
+        this.codes = codes;
+        this.tx = tx;
+        this.clock = clock;
+    }
+
+    // ---- views ---------------------------------------------------------------------------
+
+    public record MemberView(UUID userId, String username, String cfHandle, boolean host) {}
+
+    public record RoomView(String code, Room.Status status, UUID hostId, int minRating, int maxRating,
+                           int durationMinutes, List<MemberView> members, ProblemView problem,
+                           Instant startedAt, Instant endsAt, UUID winnerId) {}
+
+    public record ProblemView(int contestId, String index, String name, int rating, String url) {}
+
+    public RoomView view(String code) {
+        Room room = rooms.findByCode(RoomCodes.normalize(code)).orElseThrow(RoomService::notFound);
+        return toView(room);
+    }
+
+    // ---- lifecycle -----------------------------------------------------------------------
+
+    public RoomView create(UUID hostId, int minRating, int maxRating, int durationMinutes) {
+        if (minRating < MIN_RATING || maxRating > MAX_RATING || minRating > maxRating) {
+            throw bad("invalid_rating_range", "Rating range must be within " + MIN_RATING + "-" + MAX_RATING);
+        }
+        if (durationMinutes < MIN_DURATION || durationMinutes > MAX_DURATION) {
+            throw bad("invalid_duration", "Duration must be " + MIN_DURATION + "-" + MAX_DURATION + " minutes");
+        }
+        return tx.execute(status -> {
+            Instant now = clock.instant();
+            Room room = new Room(uniqueCode(), hostId, minRating, maxRating, durationMinutes, now);
+            rooms.save(room);
+            members.save(new RoomMember(room.getId(), hostId, now));
+            return toView(room);
+        });
+    }
+
+    public RoomView join(UUID userId, String code) {
+        return tx.execute(status -> {
+            Room room = rooms.lockByCode(RoomCodes.normalize(code)).orElseThrow(RoomService::notFound);
+            if (members.existsById(new RoomMember.Key(room.getId(), userId))) {
+                return toView(room); // joining twice is harmless
+            }
+            if (room.getStatus() != Room.Status.WAITING) {
+                throw conflict("room_not_open", "This battle has already started");
+            }
+            if (members.countByKeyRoomId(room.getId()) >= MAX_MEMBERS) {
+                throw conflict("room_full", "This room is full (" + MAX_MEMBERS + " players)");
+            }
+            members.save(new RoomMember(room.getId(), userId, clock.instant()));
+            return toView(room);
+        });
+    }
+
+    public void leave(UUID userId, String code) {
+        tx.executeWithoutResult(status -> {
+            Room room = rooms.lockByCode(RoomCodes.normalize(code)).orElseThrow(RoomService::notFound);
+            RoomMember.Key key = new RoomMember.Key(room.getId(), userId);
+            if (!members.existsById(key)) {
+                return;
+            }
+            members.deleteById(key);
+            List<RoomMember> remaining = members.findByKeyRoomIdOrderByJoinedAt(room.getId());
+            if (remaining.isEmpty() && room.getStatus() == Room.Status.WAITING) {
+                rooms.delete(room);
+            } else if (!remaining.isEmpty() && room.getHostId().equals(userId)) {
+                room.transferHost(remaining.getFirst().getUserId()); // longest-waiting member
+            }
+        });
+    }
+
+    /**
+     * Picks a problem nobody in the room has solved and starts the clock.
+     *
+     * <p>The Codeforces lookups can take several seconds (rate limit), so they run
+     * <em>before</em> the row lock. Inside the lock we check the room didn't change
+     * in the meantime.
+     */
+    public RoomView start(UUID userId, String code) {
+        String normalized = RoomCodes.normalize(code);
+        Room snapshot = rooms.findByCode(normalized).orElseThrow(RoomService::notFound);
+        requireHostAndWaiting(snapshot, userId);
+
+        Set<UUID> memberIds = memberIds(snapshot.getId());
+        if (memberIds.size() < MIN_PLAYERS_TO_START) {
+            throw conflict("not_enough_players", "Need at least " + MIN_PLAYERS_TO_START + " players to start");
+        }
+        List<CfAccount> linked = cfAccounts.findAllById(memberIds);
+        if (linked.size() != memberIds.size()) {
+            throw conflict("handles_missing", "Every player must link a Codeforces handle first");
+        }
+
+        Set<String> solvedByAnyone = new HashSet<>();
+        try {
+            for (CfAccount a : linked) {
+                solvedByAnyone.addAll(solvedCache.solved(a.getHandle()));
+            }
+        } catch (CodeforcesException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "codeforces_unavailable",
+                    "Couldn't load solve history from Codeforces. Try again in a minute.");
+        }
+        ProblemPicker.Picked problem = picker.pick(snapshot.getMinRating(), snapshot.getMaxRating(), solvedByAnyone)
+                .orElseThrow(() -> conflict("no_problem_available",
+                        "Everyone has solved every problem in this range. Widen the rating range."));
+
+        return tx.execute(status -> {
+            Room room = rooms.lockByCode(normalized).orElseThrow(RoomService::notFound);
+            requireHostAndWaiting(room, userId);
+            if (!memberIds(room.getId()).equals(memberIds)) {
+                throw conflict("members_changed", "Someone joined or left while starting. Press Start again.");
+            }
+            room.start(problem, clock.instant());
+            return toView(room);
+        });
+    }
+
+    // ---- helpers -------------------------------------------------------------------------
+
+    private void requireHostAndWaiting(Room room, UUID userId) {
+        if (!room.getHostId().equals(userId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "not_host", "Only the host can start the battle");
+        }
+        if (room.getStatus() != Room.Status.WAITING) {
+            throw conflict("room_not_open", "This battle has already started");
+        }
+    }
+
+    private Set<UUID> memberIds(UUID roomId) {
+        return members.findByKeyRoomIdOrderByJoinedAt(roomId).stream()
+                .map(RoomMember::getUserId).collect(Collectors.toSet());
+    }
+
+    private String uniqueCode() {
+        for (int i = 0; i < 5; i++) {
+            String c = codes.next();
+            if (!rooms.existsByCode(c)) {
+                return c;
+            }
+        }
+        throw new IllegalStateException("Could not generate a unique room code");
+    }
+
+    private RoomView toView(Room room) {
+        List<RoomMember> list = members.findByKeyRoomIdOrderByJoinedAt(room.getId());
+        List<UUID> ids = list.stream().map(RoomMember::getUserId).toList();
+        Map<UUID, String> names = users.findAllById(ids).stream()
+                .collect(Collectors.toMap(User::getId, User::getUsername));
+        Map<UUID, String> handles = cfAccounts.findAllById(ids).stream()
+                .collect(Collectors.toMap(CfAccount::getUserId, CfAccount::getHandle));
+        List<MemberView> memberViews = ids.stream()
+                .map(id -> new MemberView(id, names.get(id), handles.get(id), id.equals(room.getHostId())))
+                .toList();
+        ProblemView problem = room.getProblemContestId() == null ? null : new ProblemView(
+                room.getProblemContestId(), room.getProblemIndex(), room.getProblemName(),
+                room.getProblemRating(),
+                "https://codeforces.com/problemset/problem/" + room.getProblemContestId() + "/" + room.getProblemIndex());
+        return new RoomView(room.getCode(), room.getStatus(), room.getHostId(), room.getMinRating(),
+                room.getMaxRating(), room.getDurationMinutes(), memberViews, problem,
+                room.getStartedAt(), room.getEndsAt(), room.getWinnerId());
+    }
+
+    private static ApiException notFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "room_not_found", "No room with that code");
+    }
+
+    private static ApiException conflict(String code, String message) {
+        return new ApiException(HttpStatus.CONFLICT, code, message);
+    }
+
+    private static ApiException bad(String code, String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, code, message);
+    }
+}
