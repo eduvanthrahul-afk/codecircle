@@ -148,7 +148,7 @@ browser ── y-websocket ──► collab-server (Node) ── GET /api/rooms/
 - The client turns off y-websocket's BroadcastChannel sync, so tabs in the same browser
   can't sync past the server (and past the lock).
 
-### Run button (implemented; the container step is untested until Docker runs)
+### Run button (implemented)
 
 ```
 POST /api/rooms/{code}/runs  ─► core-api: member of a study room? ≤64 KB? ≤10 runs/min/user (Redis)?
@@ -165,6 +165,23 @@ room event "run_result" ◄── core-api ◄── Kafka code.run.completed �
   kills the container after a 30 s wall clock.
 - Any failure becomes a `SANDBOX_ERROR` result instead of an exception, so one bad job
   can't block its partition. Both services declare the topics, so start order doesn't matter.
+- The images' `/bin/sh` is dash, which can't parse `"$(( (e - s) / 1000000 ))"` inside
+  quotes. The scripts compute every value into a variable first, and a test checks this.
+
+### Problems and sample tests (implemented)
+
+- Any member can set the room's problem (`POST /api/rooms/{code}/problem` with
+  `{contestId, index}`, or `{random: true, minRating, maxRating}` for one nobody in the room
+  has solved). Everyone gets a `problem_set` event.
+- `GET /api/problems/{contestId}/{index}/samples`: the Codeforces API has no samples, so
+  core-api reads the problem page once (sharing the Codeforces rate limit) and keeps the
+  samples in Redis for 30 days.
+- A run with `tests: [{input, expected}]` (max 10, 128 KB) compiles once and runs every
+  test in one container. Each test's output goes to a file and comes back as one base64
+  line on stdout, so nothing the program prints can fake a result. Comparison ignores
+  trailing spaces and trailing blank lines, like Codeforces.
+- Tests and stdin belong to each user; the code, board and problem are shared. Code and
+  board can be downloaded (source file, PNG of the board cropped to the drawing).
 
 ## Ranked 1v1 (implemented)
 
@@ -177,3 +194,40 @@ room event "run_result" ◄── core-api ◄── Kafka code.run.completed �
   10 games, then 24; no winner = draw), locking both user rows in id order. `rating_changes`
   is the history and the idempotency key. Friend battles never change ratings.
 - **Leaderboard:** Redis sorted set `lb:global`, rebuilt from Postgres if Redis is empty.
+- **Rematch:** both players press Rematch (votes in Redis, 5 min); the second vote starts a
+  new ranked match between them. At most 3 ranked rematches per pair per day, so two
+  accounts can't farm rating off each other.
+
+## Battle options and rounds (implemented)
+
+- Friend battles take a rating range, a time limit, **1–5 problems**, up to 5 **tags**
+  (a problem qualifies if it has any of them) and whether **spectators** may watch.
+- All problems of a round are in `room_problems` (easiest first); `rooms.problem_*` keeps
+  the first so ranked and older code read it unchanged. The poller gets one watch per
+  problem, and each verdict carries its problem key.
+- **Scoring:** solving every problem wins on the spot (with one problem, that's first
+  Accepted). When time runs out, most solved wins, ties go to the earliest last solve, and
+  an exact tie or nothing solved is a draw. Tries after a solve don't count.
+- **Spectators:** anyone may see a waiting room (to join it). Once it starts, non-members
+  need `allow_spectators`; the REST endpoints answer 403 and the socket closes with 4403.
+  `#/room/{code}/watch` opens a room without joining it.
+- **Rematch** for friend battles: the first player to ask creates one room with the same
+  settings (Redis `SETNX`), and everyone who asks after lands in that same room.
+
+## Friends, presence and invites (implemented)
+
+- `friendships`: one row per pair (unique on the unordered pair), `PENDING` until accepted.
+  Asking someone who already asked you accepts. Decline, cancel and unfriend delete the row.
+- **Presence:** the web app sends `POST /api/presence {activity, roomCode}` every 20 s.
+  Each user has a Redis key with a 50 s TTL, so a closed tab goes offline on its own, on
+  every instance. Friends see "online", "in a battle" or "in a study room".
+- **Invites:** friends only, to rooms that can still be joined. They're kept in a Redis hash
+  per invitee for 10 minutes and come back in the heartbeat response, so invites need no
+  extra socket. Stale ones (room started or closed, already joined) are dropped.
+
+## Profiles (implemented)
+
+`GET /api/users/{username}`: record (battles, wins, losses, draws, ranked W-L-D), rating
+history from `rating_changes`, the last 20 battles, problems solved in battles, and the
+strongest tags (joined with `cf_problems`). Every list is capped, and each query is
+indexed by user.

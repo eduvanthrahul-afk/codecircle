@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -39,14 +40,26 @@ public class RunService {
     public static final int MAX_SOURCE_BYTES = 64 * 1024;
     public static final int MAX_STDIN_BYTES = 64 * 1024;
     public static final int RUNS_PER_MINUTE = 10;
+    public static final int MAX_TESTS = 10;
+    public static final int MAX_TESTS_BYTES = 128 * 1024;
 
+    /** A sample test: the program gets input on stdin, and passes if it prints expected (whitespace-trimmed). */
+    public record TestCase(String input, String expected) {}
+
+    /** tests: when non-empty, the judge compiles once and runs every test instead of stdin. */
     public record RunRequested(UUID runId, String roomCode, UUID userId, String username, String language,
-                               String source, String stdin, Instant requestedAt) {}
+                               String source, String stdin, Instant requestedAt, List<TestCase> tests) {}
 
-    /** status: OK, COMPILE_ERROR, RUNTIME_ERROR, TIME_LIMIT, MEMORY_LIMIT, SANDBOX_ERROR */
+    /** status: PASSED, WRONG_ANSWER, RUNTIME_ERROR, TIME_LIMIT, MEMORY_LIMIT */
+    public record TestResult(int index, String status, String stdout, String stderr, long timeMs, boolean truncated) {}
+
+    /**
+     * status: OK, COMPILE_ERROR, RUNTIME_ERROR, TIME_LIMIT, MEMORY_LIMIT, SANDBOX_ERROR; for a test
+     * run, OK means every test passed and TESTS_FAILED that at least one didn't (see tests).
+     */
     public record RunCompleted(UUID runId, String roomCode, UUID userId, String username, String language,
                                String status, Integer exitCode, String stdout, String stderr, long timeMs,
-                               boolean truncated) {}
+                               boolean truncated, List<TestResult> tests) {}
 
     public record RunAccepted(UUID runId) {}
 
@@ -73,6 +86,11 @@ public class RunService {
     }
 
     public RunAccepted request(UUID userId, String code, String language, String source, String stdin) {
+        return request(userId, code, language, source, stdin, null);
+    }
+
+    public RunAccepted request(UUID userId, String code, String language, String source, String stdin,
+                               List<TestCase> tests) {
         String normalized = RoomCodes.normalize(code);
         Room room = rooms.findByCode(normalized)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "room_not_found", "No room with that code"));
@@ -95,14 +113,28 @@ public class RunService {
         if (bytes(input) > MAX_STDIN_BYTES) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "stdin_too_large", "Input is limited to 64 KB");
         }
+        List<TestCase> cases = tests == null ? List.of() : tests;
+        if (cases.size() > MAX_TESTS) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "too_many_tests", "At most " + MAX_TESTS + " tests per run");
+        }
+        int testBytes = 0;
+        for (TestCase t : cases) {
+            if (t == null || t.input() == null || t.expected() == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_test", "Every test needs an input and an expected output");
+            }
+            testBytes += bytes(t.input()) + bytes(t.expected());
+        }
+        if (testBytes > MAX_TESTS_BYTES) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tests_too_large", "Tests are limited to 128 KB in all");
+        }
         checkRateLimit(userId);
 
         User user = users.findById(userId).orElseThrow();
         RunRequested job = new RunRequested(UUID.randomUUID(), normalized, userId, user.getUsername(),
-                language, source, input, clock.instant());
+                language, source, input, clock.instant(), cases);
         kafka.send(Topics.CODE_RUN_REQUESTED, normalized, job); // key = room, so one room's runs stay in order
         publish(normalized, "run_started", Map.of("runId", job.runId(), "username", user.getUsername(),
-                "userId", userId, "language", language));
+                "userId", userId, "language", language, "tests", cases.size()));
         return new RunAccepted(job.runId());
     }
 

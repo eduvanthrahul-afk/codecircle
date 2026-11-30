@@ -31,11 +31,21 @@ public class RoomSubmission {
     @Column(name = "submitted_at", nullable = false)
     private Instant submittedAt;
 
+    /** Which problem of the round (0 = the first and easiest). */
+    @Column(name = "problem_position", nullable = false)
+    private int problemPosition;
+
     protected RoomSubmission() {
         // for JPA
     }
 
     public RoomSubmission(long id, UUID roomId, UUID userId, String verdict, int passedTests, Instant submittedAt) {
+        this(id, roomId, userId, verdict, passedTests, submittedAt, 0);
+    }
+
+    public RoomSubmission(long id, UUID roomId, UUID userId, String verdict, int passedTests, Instant submittedAt,
+                          int problemPosition) {
+        this.problemPosition = problemPosition;
         this.id = id;
         this.roomId = roomId;
         this.userId = userId;
@@ -50,4 +60,5 @@ public class RoomSubmission {
     public String getVerdict() { return verdict; }
     public int getPassedTests() { return passedTests; }
     public Instant getSubmittedAt() { return submittedAt; }
+    public int getProblemPosition() { return problemPosition; }
 }

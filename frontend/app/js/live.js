@@ -37,6 +37,10 @@ export function connectRoom(code, { onEvent, onStatus }) {
         onEvent({ type: "closed", room: null });
         return;
       }
+      if (e.code === 4403) {               // players-only battle, and we're not playing
+        onEvent({ type: "forbidden", room: null });
+        return;
+      }
       onStatus?.("reconnecting");
       const delay = Math.min(MAX_BACKOFF_MS, 500 * 2 ** attempt++) + Math.random() * 300;
       retryTimer = setTimeout(open, delay);

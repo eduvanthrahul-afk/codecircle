@@ -50,7 +50,18 @@ function colorFor(id) {
   return COLORS[Math.abs(h) % COLORS.length];
 }
 
-export async function studyView(code, { view, esc, toast, go, onLeave, bind, busy, errorText }) {
+/** "1520B", "1520 b", or a Codeforces problem link → { contestId, index }, else null. */
+export function parseProblem(text) {
+  const s = String(text || "").trim();
+  const m = s.match(/(?:problemset\/problem|contest|gym)\/(\d+)\/(?:problem\/)?([A-Za-z]\d?)\b/)
+    || s.match(/^(\d+)\s*([A-Za-z]\d?)$/);
+  return m ? { contestId: Number(m[1]), index: m[2].toUpperCase() } : null;
+}
+
+const EXT = { cpp: "cpp", java: "java", python: "py" };
+const RATINGS = Array.from({ length: 28 }, (_, i) => 800 + i * 100);
+
+export async function studyView(code, { view, esc, toast, go, onLeave, bind, busy, errorText, mountInvitePanel }) {
   const me = session.user;
 
   let room = await api.room(code).catch((e) => {
@@ -75,7 +86,20 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
         <p class="caption">Study room</p>
         <button class="code code-sm" data-action="copy-link" type="button" title="Copy invite link">${esc(code)}</button>
         <ul class="people" aria-label="People here"></ul>
+        <div class="study-problem" aria-live="polite"></div>
         <div class="study-bar-right">
+          <div class="pop-wrap">
+            <button class="btn btn-sm btn-alt" data-action="toggle-invite" type="button" aria-expanded="false">Invite</button>
+            <div class="panel pop invite-pop" hidden></div>
+          </div>
+          <div class="pop-wrap">
+            <button class="btn btn-sm btn-ghost" data-action="toggle-export" type="button" aria-expanded="false">Save</button>
+            <div class="panel pop export-pop" hidden>
+              <button class="btn btn-sm btn-wide" data-action="save-code" type="button">Code file</button>
+              <button class="btn btn-sm btn-wide" data-action="save-board" type="button">Board as PNG</button>
+              <p class="hint">The room itself keeps code and board for a week.</p>
+            </div>
+          </div>
           <div class="seg" role="group" aria-label="Layout">
             <button type="button" data-action="layout" data-layout="code">Code</button>
             <button type="button" data-action="layout" data-layout="both" aria-pressed="true">Both</button>
@@ -84,6 +108,17 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
           <button class="btn btn-sm btn-ghost" data-action="leave" type="button">Leave</button>
         </div>
       </div>
+      <form class="panel problem-picker" data-form="problem" hidden>
+        <label class="field"><span>Problem</span>
+          <input name="problem" placeholder="1520B or a Codeforces link" autocomplete="off" spellcheck="false"></label>
+        <button class="btn btn-sm" type="submit">Set</button>
+        <span class="or">or random</span>
+        <select name="min" aria-label="Lowest rating">${RATINGS.map((r) => `<option${r === 1200 ? " selected" : ""}>${r}</option>`).join("")}</select>
+        <select name="max" aria-label="Highest rating">${RATINGS.map((r) => `<option${r === 1600 ? " selected" : ""}>${r}</option>`).join("")}</select>
+        <button class="btn btn-sm btn-alt" data-action="random-problem" type="button">Random unsolved</button>
+        <button class="btn btn-sm btn-ghost" data-action="clear-problem" type="button">Clear</button>
+        <button class="icon-btn" data-action="toggle-picker" type="button" aria-label="Close">×</button>
+      </form>
       <div class="study-split">
         <div class="panel pane pane-code">
           <div class="pane-head">
@@ -98,10 +133,18 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
           <div class="io">
             <div class="seg io-tabs" role="group" aria-label="Input and output">
               <button type="button" data-action="io-tab" data-tab="input" aria-pressed="true">Input</button>
+              <button type="button" data-action="io-tab" data-tab="tests">Tests</button>
               <button type="button" data-action="io-tab" data-tab="output">Output</button>
             </div>
             <textarea class="stdin" spellcheck="false" aria-label="Program input"
                       placeholder="Input for the program (stdin). Only you see this box."></textarea>
+            <div class="testcases" hidden>
+              <div class="tests-list"></div>
+              <div class="actions">
+                <button class="btn btn-sm run-btn" data-action="run-tests" type="button">Run tests ▶</button>
+                <button class="btn btn-sm btn-ghost" data-action="add-test" type="button">Add a test</button>
+              </div>
+            </div>
             <div class="output" hidden aria-live="polite">
               <p class="hint">Press Run. Everyone in the room sees the result.</p>
             </div>
@@ -255,10 +298,12 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
   const RUN_STATUS = {
     OK: ["Finished", "ok"], COMPILE_ERROR: ["Compile error", "warn"], RUNTIME_ERROR: ["Runtime error", "bad"],
     TIME_LIMIT: ["Time limit", "warn"], MEMORY_LIMIT: ["Memory limit", "warn"], SANDBOX_ERROR: ["Runner unavailable", "bad"],
+    TESTS_FAILED: ["Some tests failed", "bad"], PASSED: ["Passed", "ok"], WRONG_ANSWER: ["Wrong answer", "bad"],
   };
   const output = $(".output"), stdinBox = $(".stdin");
   function showTab(tab) {
     stdinBox.hidden = tab !== "input";
+    $(".testcases").hidden = tab !== "tests";
     output.hidden = tab !== "output";
     view.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
   }
@@ -266,7 +311,28 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
     const d = ev.detail;
     if (ev.type === "run_started") {
       output.innerHTML = `<p class="run-head"><span class="spinner" aria-hidden="true"></span>
-        Running ${esc(d.username)}'s ${esc(LANG_LABELS[d.language] || d.language)}…</p>`;
+        Running ${esc(d.username)}'s ${esc(LANG_LABELS[d.language] || d.language)}${d.tests ? ` on ${esc(d.tests)} tests` : ""}…</p>`;
+    } else if (d.tests && d.tests.length) {
+      const [label, kind] = d.status === "OK" ? ["All tests passed", "ok"] : RUN_STATUS[d.status] || [d.status, "warn"];
+      output.innerHTML = `
+        <p class="run-head"><span class="verdict verdict-${kind}">${esc(label)}</span>
+          ${d.tests.filter((t) => t.status === "PASSED").length}/${d.tests.length} · run by ${esc(d.username)}</p>
+        <ol class="test-results">${d.tests.map((t) => {
+          const [tl, tk] = RUN_STATUS[t.status] || [t.status, "warn"];
+          const expected = lastTests[t.index]?.expected;
+          return `<li>
+            <p><strong>Test ${t.index + 1}</strong> <span class="verdict verdict-${tk}">${esc(tl)}</span> <span class="hint-inline">${esc(t.timeMs)} ms</span></p>
+            ${t.status === "PASSED" ? "" : `
+              <div class="diff">
+                <div><small>Got</small><pre class="out">${esc(t.stdout) || "<em>nothing</em>"}</pre></div>
+                ${expected != null && d.userId === me.id ? `<div><small>Expected</small><pre class="out">${esc(expected)}</pre></div>` : ""}
+              </div>
+              ${t.stderr ? `<pre class="err-out">${esc(t.stderr)}</pre>` : ""}`}
+          </li>`; }).join("")}</ol>`;
+    } else if (d.tests && d.status !== "OK") {
+      const [label, kind] = RUN_STATUS[d.status] || [d.status, "warn"];
+      output.innerHTML = `<p class="run-head"><span class="verdict verdict-${kind}">${esc(label)}</span> run by ${esc(d.username)}</p>
+        ${d.stderr ? `<pre class="err-out">${esc(d.stderr)}</pre>` : ""}`;
     } else {
       const [label, kind] = RUN_STATUS[d.status] || [d.status, "warn"];
       output.innerHTML = `
@@ -295,7 +361,9 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
       if (ev.type === "closed" || !ev.room) { toast("This room closed."); go("#/"); return; }
       if (ev.type === "run_started" || ev.type === "run_result") showRun(ev);
       const wasLocked = room.whiteboardLocked;
-      applyRoom(ev.room);
+      if (updateRoom(ev.room) && ev.type === "problem_set") {
+        toast(ev.room.problem ? `Problem set: ${ev.room.problem.name}` : "Problem cleared.");
+      }
       if (ev.type === "board_locked" && wasLocked !== ev.room.whiteboardLocked && ev.room.hostId !== me.id) {
         toast(ev.room.whiteboardLocked ? "The host locked the board." : "The board is open again.");
       }
@@ -321,7 +389,132 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
   };
   window.addEventListener("keydown", keys);
 
+  // ---------------------------------------------------------------- problem + tests
+  function problemKey(r) { return r.problem ? `${r.problem.contestId}${r.problem.index}` : ""; }
+
+  /** Apply a newer room; reload the problem bar and samples if the problem changed. */
+  function updateRoom(r) {
+    const old = problemKey(room);
+    applyRoom(r);
+    if (problemKey(r) === old) return false;
+    renderProblem();
+    loadSamples();
+    return true;
+  }
+  /** Tests are your own, like the input box: samples from Codeforces plus any you add. */
+  let tests = [];
+  let lastTests = [];
+
+  function renderProblem() {
+    const p = room.problem;
+    $(".study-problem").innerHTML = p
+      ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on Codeforces">
+           <span class="mono">${esc(p.contestId)}${esc(p.index)}</span> ${esc(p.name)}</a>
+         ${p.rating ? `<span class="tag">${esc(p.rating)}</span>` : ""}
+         <button class="btn btn-sm btn-ghost" data-action="toggle-picker" type="button">Change</button>`
+      : `<button class="btn btn-sm btn-ghost" data-action="toggle-picker" type="button">Pick a problem</button>`;
+  }
+
+  function renderTests() {
+    $(".tests-list").innerHTML = tests.length ? tests.map((t, i) => `
+      <div class="test" data-i="${i}">
+        <div class="test-head"><strong>Test ${i + 1}</strong>${t.sample ? ` <span class="tag">sample</span>` : ""}
+          <button class="icon-btn" type="button" data-action="remove-test" data-i="${i}" aria-label="Remove test ${i + 1}">×</button></div>
+        <div class="test-io">
+          <label><small>Input</small><textarea spellcheck="false" data-field="input" data-i="${i}">${esc(t.input)}</textarea></label>
+          <label><small>Expected output</small><textarea spellcheck="false" data-field="expected" data-i="${i}">${esc(t.expected)}</textarea></label>
+        </div>
+      </div>`).join("")
+      : `<p class="hint">${room.problem ? "Loading samples…" : "Pick a problem to load its samples, or add your own tests."}</p>`;
+  }
+  $(".tests-list").addEventListener("input", (e) => {
+    const f = e.target.dataset.field;
+    if (f) tests[Number(e.target.dataset.i)][f] = e.target.value;
+  });
+
+  async function loadSamples() {
+    tests = tests.filter((t) => !t.sample);
+    const p = room.problem;
+    renderTests();
+    if (!p) return;
+    try {
+      const res = await api.samples(p.contestId, p.index);
+      if (problemKey(room) !== `${p.contestId}${p.index}`) return; // changed meanwhile
+      tests = [...res.samples.map((s) => ({ input: s.input, expected: s.output, sample: true })), ...tests];
+      if (!res.samples.length) toast("This problem has no sample tests to run (interactive?).");
+    } catch (e) { toast(errorText(e), "bad"); }
+    renderTests();
+  }
+
+  async function runTests(button) {
+    const source = ytext.toString();
+    if (!source.trim()) { toast("Write some code first.", "bad"); return; }
+    if (!tests.length) { toast("No tests yet. Pick a problem or add one.", "bad"); return; }
+    lastTests = tests.map((t) => ({ input: t.input, expected: t.expected }));
+    try { await busy(button, "Queued…", () => api.runCode(code, currentLang(), source, "", lastTests)); }
+    catch (e) { toast(errorText(e), "bad"); }
+  }
+
+  function download(name, blob) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function togglePop(sel, button) {
+    const pop = $(sel);
+    pop.hidden = !pop.hidden;
+    button.setAttribute("aria-expanded", String(!pop.hidden));
+  }
+  let invitesMounted = false;
+
+  renderProblem();
+  loadSamples();
+
   bind({
+    "toggle-picker": () => {
+      const form = $(".problem-picker");
+      form.hidden = !form.hidden;
+      if (!form.hidden) form.querySelector("input").focus();
+    },
+    problem: async (form, data) => {
+      const p = parseProblem(data.get("problem"));
+      if (!p) { toast("Write it like 1520B, or paste the problem link.", "bad"); return; }
+      try {
+        updateRoom(await busy(form.querySelector("button[type=submit]"), "…", () => api.setStudyProblem(code, p.contestId, p.index)));
+        form.hidden = true;
+        form.reset();
+      } catch (e) { toast(errorText(e), "bad"); }
+    },
+    "random-problem": (b) => busy(b, "Picking…", async () => {
+      const form = $(".problem-picker");
+      const min = Number(form.elements.min.value), max = Number(form.elements.max.value);
+      if (min > max) { toast("The lowest rating is above the highest.", "bad"); return; }
+      try { updateRoom(await api.randomStudyProblem(code, min, max, [])); form.hidden = true; }
+      catch (e) { toast(errorText(e), "bad"); }
+    }),
+    "clear-problem": async () => {
+      try { updateRoom(await api.clearStudyProblem(code)); $(".problem-picker").hidden = true; }
+      catch (e) { toast(errorText(e), "bad"); }
+    },
+    "run-tests": (b) => runTests(b),
+    "add-test": () => { tests.push({ input: "", expected: "", sample: false }); renderTests(); },
+    "remove-test": (b) => { tests.splice(Number(b.dataset.i), 1); renderTests(); },
+    "toggle-invite": (b) => {
+      togglePop(".invite-pop", b);
+      if (!invitesMounted) { invitesMounted = true; mountInvitePanel($(".invite-pop"), code, { esc, toast, errorText, onLeave }); }
+    },
+    "toggle-export": (b) => togglePop(".export-pop", b),
+    "save-code": () => {
+      download(`codecircle-${code}.${EXT[currentLang()] || "txt"}`, new Blob([ytext.toString()], { type: "text/plain" }));
+    },
+    "save-board": async () => {
+      const blob = await board.exportPng();
+      if (!blob) { toast("The board is empty.", "bad"); return; }
+      download(`codecircle-${code}-board.png`, blob);
+    },
     run: (b) => runNow(b),
     "io-tab": (b) => showTab(b.dataset.tab),
     tool: (b) => setTool(b.dataset.tool),

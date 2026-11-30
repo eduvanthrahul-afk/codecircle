@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -33,14 +34,16 @@ public class RunController {
         this.runs = runs;
     }
 
-    public record RunRequest(String language, String source, String stdin) {}
+    /** tests: optional sample tests to check instead of running once on stdin. */
+    public record RunRequest(String language, String source, String stdin, List<RunService.TestCase> tests) {}
 
     /** 202: the run is queued; the result arrives as a run_result room event. */
     @PostMapping("/api/rooms/{code}/runs")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public RunService.RunAccepted run(@AuthenticationPrincipal Jwt jwt, @PathVariable String code,
                                       @RequestBody RunRequest req) {
-        return runs.request(UUID.fromString(jwt.getSubject()), code, req.language(), req.source(), req.stdin());
+        return runs.request(UUID.fromString(jwt.getSubject()), code, req.language(), req.source(), req.stdin(),
+                req.tests());
     }
 
     @Component

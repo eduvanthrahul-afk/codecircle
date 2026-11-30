@@ -45,6 +45,7 @@ class RoomServiceTest {
     private CfAccountRepository cfAccounts;
     private CfSolvedCache solved;
     private ProblemPicker picker;
+    private RoomProblems problems;
     private final RoomListener listener = mock(RoomListener.class);
     private RoomService service;
     private Room room;
@@ -57,9 +58,10 @@ class RoomServiceTest {
         cfAccounts = mock(CfAccountRepository.class);
         solved = mock(CfSolvedCache.class);
         picker = mock(ProblemPicker.class);
+        problems = mock(RoomProblems.class);
         UserRepository users = mock(UserRepository.class);
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
-        service = new RoomService(rooms, members, users, cfAccounts, solved, picker,
+        service = new RoomService(rooms, members, users, cfAccounts, solved, picker, problems,
                 new RoomCodes(), tx, Clock.fixed(NOW, ZoneOffset.UTC), listener);
 
         room = new Room("ABC234", host, 1200, 1600, 30, NOW);
@@ -101,15 +103,17 @@ class RoomServiceTest {
         bothLinked();
         when(solved.solved("host_cf")).thenReturn(Set.of("1A", "2B"));
         when(solved.solved("guest_cf")).thenReturn(Set.of("3C"));
-        when(picker.pick(eq(1200), eq(1600), eq(Set.of("1A", "2B", "3C"))))
-                .thenReturn(Optional.of(new ProblemPicker.Picked(1520, "B", "Some Problem", 1400)));
+        var picked = new ProblemPicker.Picked(1520, "B", "Some Problem", 1400);
+        when(picker.pick(eq(1200), eq(1600), eq(List.of()), eq(Set.of("1A", "2B", "3C")), eq(1)))
+                .thenReturn(List.of(picked));
 
         RoomService.RoomView view = service.start(host, "ABC234");
 
         assertThat(view.status()).isEqualTo(Room.Status.RUNNING);
         assertThat(view.problem().url()).isEqualTo("https://codeforces.com/problemset/problem/1520/B");
         assertThat(view.endsAt()).isEqualTo(NOW.plusSeconds(30 * 60));
-        verify(listener).battleStarted(eq(room), anyList());
+        verify(problems).save(room.getId(), List.of(picked));
+        verify(listener).battleStarted(eq(room), eq(List.of(picked)), anyList());
         verify(listener).roomChanged("ABC234", "started", view);
     }
 
@@ -167,7 +171,7 @@ class RoomServiceTest {
         assertThatThrownBy(() -> service.start(host, "ABC234"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("codeforces_unavailable"));
         assertThat(room.getStatus()).isEqualTo(Room.Status.WAITING);
-        verify(picker, never()).pick(anyInt(), anyInt(), anySet());
+        verify(picker, never()).pick(anyInt(), anyInt(), anyList(), anySet(), anyInt());
     }
 
     @Test
@@ -225,6 +229,92 @@ class RoomServiceTest {
         assertThatThrownBy(() -> service.createRankedBattle(host, guest, 1300, 1500))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("handles_missing"));
         verify(rooms).delete(room);
+    }
+
+    @Test
+    void roundOptionsAreValidated() {
+        assertThatThrownBy(() -> service.create(host, new RoomService.BattleOptions(1200, 1600, 30, List.of(), 6, true)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("invalid_problem_count"));
+        assertThatThrownBy(() -> service.create(host, new RoomService.BattleOptions(1200, 1600, 30,
+                List.of("dp", "greedy", "math", "graphs", "strings", "trees"), 1, true)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("too_many_tags"));
+        assertThatThrownBy(() -> service.create(host, new RoomService.BattleOptions(1200, 1600, 30,
+                List.of("dp'; drop table rooms"), 1, true)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("invalid_tag"));
+        assertThat(RoomService.normalizeTags(List.of(" DP ", "dp", "data structures", "*special")))
+                .containsExactly("dp", "data structures", "*special");
+    }
+
+    @Test
+    void roundStartsWithEveryPickedProblemUsingTheRoomsTags() {
+        Room round = Room.battle("RND234", host, 1200, 1600, 45, List.of("dp", "greedy"), 3, true, NOW);
+        when(rooms.findByCode("RND234")).thenReturn(Optional.of(round));
+        when(rooms.lockByCode("RND234")).thenReturn(Optional.of(round));
+        when(members.findByKeyRoomIdOrderByJoinedAt(round.getId())).thenReturn(List.of(
+                new RoomMember(round.getId(), host, NOW), new RoomMember(round.getId(), guest, NOW)));
+        bothLinked();
+        var a = new ProblemPicker.Picked(1, "A", "a", 1200);
+        var b = new ProblemPicker.Picked(2, "B", "b", 1400);
+        var c = new ProblemPicker.Picked(3, "C", "c", 1600);
+        when(picker.pick(eq(1200), eq(1600), eq(List.of("dp", "greedy")), anySet(), eq(3))).thenReturn(List.of(a, b, c));
+
+        service.start(host, "RND234");
+
+        assertThat(round.getProblemKey()).isEqualTo("1A");
+        verify(problems).save(round.getId(), List.of(a, b, c));
+        verify(listener).battleStarted(eq(round), eq(List.of(a, b, c)), anyList());
+    }
+
+    @Test
+    void roundWithTooFewProblemsDoesNotStart() {
+        addGuest();
+        bothLinked();
+        when(picker.pick(anyInt(), anyInt(), anyList(), anySet(), anyInt())).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.start(host, "ABC234"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("no_problem_available"));
+        assertThat(room.getStatus()).isEqualTo(Room.Status.WAITING);
+    }
+
+    @Test
+    void spectatorsNeedTheRoomToAllowThem() {
+        UUID stranger = UUID.randomUUID();
+        Room closed = Room.battle("CLS234", host, 1200, 1600, 30, List.of(), 1, false, NOW);
+        when(rooms.findByCode("CLS234")).thenReturn(Optional.of(closed));
+        when(members.existsById(new RoomMember.Key(closed.getId(), host))).thenReturn(true);
+
+        service.view("CLS234", stranger); // waiting: anyone may look, to join
+
+        closed.start(new ProblemPicker.Picked(1520, "B", "x", 1400), NOW);
+        assertThatThrownBy(() -> service.view("CLS234", stranger))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("spectators_off"));
+        assertThat(service.view("CLS234", host).status()).isEqualTo(Room.Status.RUNNING);
+
+        room.start(new ProblemPicker.Picked(1520, "B", "x", 1400), NOW); // allows spectators by default
+        assertThat(service.view("ABC234", stranger).status()).isEqualTo(Room.Status.RUNNING);
+    }
+
+    @Test
+    void studyRoomMembersCanSetAndClearTheProblem() {
+        Room study = Room.study("STD234", host, NOW);
+        when(rooms.lockByCode("STD234")).thenReturn(Optional.of(study));
+        when(members.existsById(new RoomMember.Key(study.getId(), guest))).thenReturn(true);
+        when(picker.find(1520, "B")).thenReturn(Optional.of(new ProblemPicker.Picked(1520, "B", "Some Problem", 0)));
+
+        RoomService.RoomView view = service.setStudyProblem(guest, "STD234", 1520, "b");
+
+        assertThat(view.problem().name()).isEqualTo("Some Problem");
+        assertThat(view.problem().rating()).isNull(); // unrated
+        verify(listener).roomChanged("STD234", "problem_set", view);
+
+        assertThat(service.setStudyProblem(guest, "STD234", null, null).problem()).isNull();
+
+        when(picker.find(9999, "Z")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.setStudyProblem(guest, "STD234", 9999, "Z"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("problem_not_found"));
+        UUID stranger = UUID.randomUUID();
+        assertThatThrownBy(() -> service.setStudyProblem(stranger, "STD234", 1520, "B"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("not_a_member"));
     }
 
     @Test

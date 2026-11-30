@@ -155,7 +155,7 @@ public class MatchmakingService {
      * Problem difficulty: around the players' Codeforces ratings when both have one,
      * otherwise around their CodeCircle ratings. ±100 around the rounded middle.
      */
-    int[] problemRange(UUID a, UUID b, int ratingA, int ratingB) {
+    public int[] problemRange(UUID a, UUID b, int ratingA, int ratingB) {
         Optional<Integer> cfA = cfAccounts.findById(a).map(CfAccount::getCfRating);
         Optional<Integer> cfB = cfAccounts.findById(b).map(CfAccount::getCfRating);
         int middle = cfA.isPresent() && cfB.isPresent() ? (cfA.get() + cfB.get()) / 2 : (ratingA + ratingB) / 2;

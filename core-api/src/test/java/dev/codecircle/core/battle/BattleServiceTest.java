@@ -12,6 +12,7 @@ import dev.codecircle.core.room.RoomEvents;
 import dev.codecircle.core.room.RoomEvents.RoomEvent;
 import dev.codecircle.core.room.RoomMember;
 import dev.codecircle.core.room.RoomMemberRepository;
+import dev.codecircle.core.room.RoomProblems;
 import dev.codecircle.core.room.RoomRepository;
 import dev.codecircle.core.room.RoomService;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,10 +51,15 @@ class BattleServiceTest {
     private final RoomEvents roomEvents = mock(RoomEvents.class);
     private final CfWatchStore watches = mock(CfWatchStore.class);
     private final KafkaEvents kafka = mock(KafkaEvents.class);
+    private final RoomProblems problems = mock(RoomProblems.class);
+    private final List<RoomSubmission> saved = new ArrayList<>();
     private Room room;
 
+    private static final ProblemPicker.Picked P1 = new ProblemPicker.Picked(1520, "B", "Some Problem", 1400);
+    private static final ProblemPicker.Picked P2 = new ProblemPicker.Picked(1700, "C", "Harder Problem", 1600);
+
     private BattleService serviceAt(Instant now) {
-        return new BattleService(rooms, members, submissions, cfAccounts, mock(RoomService.class), roomEvents,
+        return new BattleService(rooms, members, submissions, problems, cfAccounts, mock(RoomService.class), roomEvents,
                 watches, kafka, new TransactionTemplate(mock(PlatformTransactionManager.class)),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
@@ -60,8 +67,15 @@ class BattleServiceTest {
     @BeforeEach
     void setUp() {
         room = new Room("ABC234", alice, 1200, 1600, 30, START);
-        room.start(new ProblemPicker.Picked(1520, "B", "Some Problem", 1400), START);
+        room.start(P1, START);
+        when(problems.of(room.getId())).thenReturn(List.of(P1));
         when(rooms.lockById(room.getId())).thenReturn(Optional.of(room));
+        // The repository remembers what was saved, like the real one inside the transaction.
+        when(submissions.save(any(RoomSubmission.class))).thenAnswer(inv -> {
+            saved.add(inv.getArgument(0));
+            return inv.getArgument(0);
+        });
+        when(submissions.findByRoomIdOrderBySubmittedAt(room.getId())).thenAnswer(inv -> List.copyOf(saved));
         CfAccount a = new CfAccount(alice, "Alice_cf", 1500, START);
         CfAccount b = new CfAccount(bob, "bob_cf", 1400, START);
         when(cfAccounts.findByHandle("alice_cf")).thenReturn(Optional.of(a));
@@ -73,7 +87,15 @@ class BattleServiceTest {
     }
 
     private VerdictDetected verdict(long id, String handle, String verdict, int minutesIn) {
-        return new VerdictDetected(id, room.getId(), handle, verdict, 3, START.plusSeconds(minutesIn * 60L));
+        return verdict(id, handle, verdict, minutesIn, "1520B");
+    }
+
+    private VerdictDetected verdict(long id, String handle, String verdict, int minutesIn, String problemKey) {
+        return new VerdictDetected(id, room.getId(), handle, verdict, 3, START.plusSeconds(minutesIn * 60L), problemKey);
+    }
+
+    private void twoProblems() {
+        when(problems.of(room.getId())).thenReturn(List.of(P1, P2));
     }
 
     @Test
@@ -144,5 +166,52 @@ class BattleServiceTest {
         assertThat(room.getStatus()).isEqualTo(Room.Status.FINISHED);
         assertThat(room.getWinnerId()).isNull();
         assertThat(room.getFinishedAt()).isEqualTo(now);
+    }
+
+    @Test
+    void verdictFromBeforeRoundsCountsForTheOnlyProblem() {
+        serviceAt(START.plusSeconds(600)).onVerdict(verdict(7, "alice_cf", "OK", 10, null));
+
+        assertThat(room.getWinnerId()).isEqualTo(alice);
+    }
+
+    @Test
+    void verdictOnAProblemOutsideTheRoundIsIgnored() {
+        serviceAt(START.plusSeconds(600)).onVerdict(verdict(8, "alice_cf", "OK", 10, "4A"));
+
+        assertThat(room.getStatus()).isEqualTo(Room.Status.RUNNING);
+        verify(submissions, never()).save(any());
+    }
+
+    @Test
+    void inARoundYouWinBySolvingEveryProblem() {
+        twoProblems();
+        BattleService service = serviceAt(START.plusSeconds(1200));
+
+        service.onVerdict(verdict(10, "alice_cf", "OK", 5, "1520B"));
+        assertThat(room.getStatus()).isEqualTo(Room.Status.RUNNING);
+        assertThat(saved.getLast().getProblemPosition()).isZero();
+
+        service.onVerdict(verdict(11, "alice_cf", "OK", 6, "1520B")); // the same problem again
+        assertThat(room.getStatus()).isEqualTo(Room.Status.RUNNING);
+
+        service.onVerdict(verdict(12, "alice_cf", "OK", 15, "1700C"));
+        assertThat(room.getWinnerId()).isEqualTo(alice);
+        verify(watches).remove("1520B", List.of("Alice_cf", "bob_cf"));
+        verify(watches).remove("1700C", List.of("Alice_cf", "bob_cf"));
+    }
+
+    @Test
+    void whenARoundTimesOutTheMostSolvedWins() {
+        twoProblems();
+        BattleService during = serviceAt(START.plusSeconds(1200));
+        during.onVerdict(verdict(20, "alice_cf", "OK", 4, "1520B"));
+        during.onVerdict(verdict(21, "bob_cf", "OK", 6, "1520B"));
+        during.onVerdict(verdict(22, "bob_cf", "WRONG_ANSWER", 20, "1700C"));
+        when(rooms.findByStatusAndEndsAtBefore(eq(Room.Status.RUNNING), any())).thenReturn(List.of(room));
+
+        serviceAt(START.plusSeconds(31 * 60 + 50)).finishExpired();
+
+        assertThat(room.getWinnerId()).isEqualTo(alice); // same count, alice got there first
     }
 }

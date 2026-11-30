@@ -10,5 +10,6 @@ public interface RoomListener {
     /** @param view the room after the change, or null if it was closed */
     void roomChanged(String code, String type, RoomService.RoomView view);
 
-    void battleStarted(Room room, List<CfAccount> players);
+    /** @param problems every problem of the round, easiest first */
+    void battleStarted(Room room, List<ProblemPicker.Picked> problems, List<CfAccount> players);
 }

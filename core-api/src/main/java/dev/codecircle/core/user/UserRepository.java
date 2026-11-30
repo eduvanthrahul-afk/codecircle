@@ -16,6 +16,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("select u from User u where lower(u.username) = lower(:login) or lower(u.email) = lower(:login)")
     Optional<User> findByLogin(String login);
 
+    @Query("select u from User u where lower(u.username) = lower(:username)")
+    Optional<User> findByUsernameIgnoreCase(String username);
+
     @Query("select count(u) > 0 from User u where lower(u.username) = lower(:username)")
     boolean usernameTaken(String username);
 

@@ -103,7 +103,8 @@ public class CfVerdictPoller {
                 Watch w = live.get(CfWatchStore.field(s.problem().key(), m.handle()));
                 if (w != null && !at.isBefore(w.startedAt()) && !at.isAfter(w.endsAt())) {
                     int passed = s.passedTestCount() == null ? 0 : s.passedTestCount();
-                    out.add(new VerdictDetected(s.id(), w.roomId(), m.handle(), s.verdict(), passed, at));
+                    out.add(new VerdictDetected(s.id(), w.roomId(), m.handle(), s.verdict(), passed, at,
+                            s.problem().key()));
                     break;
                 }
             }

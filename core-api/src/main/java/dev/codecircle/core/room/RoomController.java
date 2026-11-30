@@ -13,6 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -34,10 +36,18 @@ public class RoomController {
         this.rooms = rooms;
     }
 
-    /** kind defaults to BATTLE; a STUDY room ignores the rating range and duration. */
-    public record CreateRequest(Room.Kind kind, Integer minRating, Integer maxRating, Integer durationMinutes) {}
+    /**
+     * kind defaults to BATTLE; a STUDY room ignores everything else. Battle options default to
+     * any tag, one problem and spectators allowed.
+     */
+    public record CreateRequest(Room.Kind kind, Integer minRating, Integer maxRating, Integer durationMinutes,
+                                List<String> tags, Integer problemCount, Boolean allowSpectators) {}
 
     public record LockRequest(@NotNull Boolean locked) {}
+
+    /** Either contestId + index (a specific problem) or random with a rating range. */
+    public record ProblemRequest(Integer contestId, String index, Boolean random, Integer minRating,
+                                 Integer maxRating, List<String> tags) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -48,8 +58,11 @@ public class RoomController {
         if (req.minRating() == null || req.maxRating() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_rating_range", "minRating and maxRating are required");
         }
-        int duration = req.durationMinutes() == null ? 30 : req.durationMinutes();
-        return rooms.create(userId(jwt), req.minRating(), req.maxRating(), duration);
+        return rooms.create(userId(jwt), new RoomService.BattleOptions(req.minRating(), req.maxRating(),
+                req.durationMinutes() == null ? 30 : req.durationMinutes(),
+                req.tags() == null ? List.of() : req.tags(),
+                req.problemCount() == null ? 1 : req.problemCount(),
+                req.allowSpectators() == null || req.allowSpectators()));
     }
 
     @PostMapping("/{code}/whiteboard-lock")
@@ -58,9 +71,28 @@ public class RoomController {
         return rooms.setWhiteboardLock(userId(jwt), code, req.locked());
     }
 
+    @PostMapping("/{code}/problem")
+    public RoomService.RoomView setProblem(@AuthenticationPrincipal Jwt jwt, @PathVariable String code,
+                                           @RequestBody ProblemRequest req) {
+        if (Boolean.TRUE.equals(req.random())) {
+            return rooms.pickStudyProblem(userId(jwt), code,
+                    req.minRating() == null ? 800 : req.minRating(), req.maxRating() == null ? 3500 : req.maxRating(),
+                    req.tags());
+        }
+        if (req.contestId() == null || req.index() == null || req.index().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_problem", "Give a problem like 1520A, or ask for a random one");
+        }
+        return rooms.setStudyProblem(userId(jwt), code, req.contestId(), req.index());
+    }
+
+    @DeleteMapping("/{code}/problem")
+    public RoomService.RoomView clearProblem(@AuthenticationPrincipal Jwt jwt, @PathVariable String code) {
+        return rooms.setStudyProblem(userId(jwt), code, null, null);
+    }
+
     @GetMapping("/{code}")
-    public RoomService.RoomView get(@PathVariable String code) {
-        return rooms.view(code);
+    public RoomService.RoomView get(@AuthenticationPrincipal Jwt jwt, @PathVariable String code) {
+        return rooms.view(code, userId(jwt));
     }
 
     @PostMapping("/{code}/join")
@@ -88,8 +120,8 @@ public class RoomController {
         @Bean
         RoomService roomService(RoomRepository rooms, RoomMemberRepository members, UserRepository users,
                                 CfAccountRepository cfAccounts, CfSolvedCache solvedCache, ProblemPicker picker,
-                                PlatformTransactionManager txManager, RoomListener listener) {
-            return new RoomService(rooms, members, users, cfAccounts, solvedCache, picker,
+                                RoomProblems problems, PlatformTransactionManager txManager, RoomListener listener) {
+            return new RoomService(rooms, members, users, cfAccounts, solvedCache, picker, problems,
                     new RoomCodes(), new TransactionTemplate(txManager), Clock.systemUTC(), listener);
         }
     }

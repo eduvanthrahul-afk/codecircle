@@ -79,8 +79,8 @@ export const api = {
   cfConfirmLink: () => request("POST", "/api/codeforces/link/confirm"),
   cfUnlink: () => request("DELETE", "/api/codeforces/account"),
 
-  createRoom: (minRating, maxRating, durationMinutes) =>
-    request("POST", "/api/rooms", { minRating, maxRating, durationMinutes }),
+  /** options: { minRating, maxRating, durationMinutes, tags, problemCount, allowSpectators } */
+  createRoom: (options) => request("POST", "/api/rooms", options),
   queueRanked: () => request("POST", "/api/matchmaking/queue"),
   leaveQueue: () => request("DELETE", "/api/matchmaking/queue"),
   queueStatus: () => request("GET", "/api/matchmaking/status"),
@@ -88,8 +88,15 @@ export const api = {
   leaderboard: (offset = 0, limit = 50) => request("GET", `/api/leaderboard?offset=${offset}&limit=${limit}`),
   myMatches: () => request("GET", "/api/me/matches"),
 
-  runCode: (code, language, source, stdin) =>
-    request("POST", `/api/rooms/${encodeURIComponent(code)}/runs`, { language, source, stdin }),
+  runCode: (code, language, source, stdin, tests) =>
+    request("POST", `/api/rooms/${encodeURIComponent(code)}/runs`, { language, source, stdin, tests }),
+  setStudyProblem: (code, contestId, index) =>
+    request("POST", `/api/rooms/${encodeURIComponent(code)}/problem`, { contestId, index }),
+  randomStudyProblem: (code, minRating, maxRating, tags) =>
+    request("POST", `/api/rooms/${encodeURIComponent(code)}/problem`, { random: true, minRating, maxRating, tags }),
+  clearStudyProblem: (code) => request("DELETE", `/api/rooms/${encodeURIComponent(code)}/problem`),
+  samples: (contestId, index) =>
+    request("GET", `/api/problems/${encodeURIComponent(contestId)}/${encodeURIComponent(index)}/samples`),
   createStudyRoom: () => request("POST", "/api/rooms", { kind: "STUDY" }),
   lockWhiteboard: (code, locked) =>
     request("POST", `/api/rooms/${encodeURIComponent(code)}/whiteboard-lock`, { locked }),
@@ -98,6 +105,19 @@ export const api = {
   leaveRoom: (code) => request("POST", `/api/rooms/${encodeURIComponent(code)}/leave`),
   startRoom: (code) => request("POST", `/api/rooms/${encodeURIComponent(code)}/start`),
   submissions: (code) => request("GET", `/api/rooms/${encodeURIComponent(code)}/submissions`),
+  rematch: (code) => request("POST", `/api/rooms/${encodeURIComponent(code)}/rematch`),
+  rematchStatus: (code) => request("GET", `/api/rooms/${encodeURIComponent(code)}/rematch`),
+
+  profile: (username) => request("GET", `/api/users/${encodeURIComponent(username)}`),
+  friends: () => request("GET", "/api/friends"),
+  searchUsers: (q) => request("GET", `/api/friends/search?q=${encodeURIComponent(q)}`),
+  addFriend: (username) => request("POST", "/api/friends", { username }),
+  addFriendById: (userId) => request("POST", `/api/friends/${encodeURIComponent(userId)}`),
+  acceptFriend: (userId) => request("POST", `/api/friends/${encodeURIComponent(userId)}/accept`),
+  removeFriend: (userId) => request("DELETE", `/api/friends/${encodeURIComponent(userId)}`),
+  heartbeat: (activity, roomCode) => request("POST", "/api/presence", { activity, roomCode }),
+  invite: (code, userId) => request("POST", `/api/rooms/${encodeURIComponent(code)}/invites`, { userId }),
+  dismissInvite: (code) => request("DELETE", `/api/invites/${encodeURIComponent(code)}`),
 };
 
 /** ws://host/ws/rooms/CODE?token=... built from the API base URL. */

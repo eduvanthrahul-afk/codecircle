@@ -4,6 +4,7 @@ import dev.codecircle.core.battle.BattleEvents.WatchRequested;
 import dev.codecircle.core.codeforces.link.CfAccount;
 import dev.codecircle.core.events.KafkaEvents;
 import dev.codecircle.core.events.Topics;
+import dev.codecircle.core.room.ProblemPicker;
 import dev.codecircle.core.room.Room;
 import dev.codecircle.core.room.RoomEvents;
 import dev.codecircle.core.room.RoomEvents.RoomEvent;
@@ -43,14 +44,16 @@ public class BattleCoordinator implements RoomListener {
     }
 
     @Override
-    public void battleStarted(Room room, List<CfAccount> players) {
-        WatchRequested watch = new WatchRequested(room.getId(), room.getCode(), room.getProblemContestId(),
-                room.getProblemIndex(), players.stream().map(CfAccount::getHandle).toList(),
-                room.getStartedAt(), room.getEndsAt());
-        try {
-            kafka.send(Topics.CF_WATCH_REQUESTED, room.getId(), watch);
-        } catch (RuntimeException e) {
-            log.error("Couldn't request a watch for room {}", room.getCode(), e);
+    public void battleStarted(Room room, List<ProblemPicker.Picked> problems, List<CfAccount> players) {
+        List<String> handles = players.stream().map(CfAccount::getHandle).toList();
+        for (ProblemPicker.Picked p : problems) {
+            WatchRequested watch = new WatchRequested(room.getId(), room.getCode(), p.contestId(), p.index(),
+                    handles, room.getStartedAt(), room.getEndsAt());
+            try {
+                kafka.send(Topics.CF_WATCH_REQUESTED, room.getId(), watch);
+            } catch (RuntimeException e) {
+                log.error("Couldn't request a watch on {} for room {}", p.key(), room.getCode(), e);
+            }
         }
     }
 }

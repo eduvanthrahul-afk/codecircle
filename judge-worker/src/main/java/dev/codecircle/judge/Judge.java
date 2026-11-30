@@ -41,6 +41,9 @@ public class Judge {
     }
 
     RunCompleted judge(RunRequested job) {
+        if (job.tests() != null && !job.tests().isEmpty()) {
+            return judgeTests(job);
+        }
         DockerSandbox.Result r;
         try {
             r = Language.of(job.language())
@@ -53,7 +56,26 @@ public class Judge {
         }
         log.info("run {} ({}) in room {}: {} in {} ms", job.runId(), job.language(), job.roomCode(), r.status(), r.timeMs());
         return new RunCompleted(job.runId(), job.roomCode(), job.userId(), job.username(), job.language(),
-                r.status(), r.exitCode(), r.stdout(), r.stderr(), r.timeMs(), r.truncated());
+                r.status(), r.exitCode(), r.stdout(), r.stderr(), r.timeMs(), r.truncated(), null);
+    }
+
+    private RunCompleted judgeTests(RunRequested job) {
+        List<DockerSandbox.Test> tests = job.tests().stream()
+                .map(t -> new DockerSandbox.Test(t.input() == null ? "" : t.input(), t.expected() == null ? "" : t.expected()))
+                .toList();
+        DockerSandbox.TestsResult r;
+        try {
+            r = Language.of(job.language())
+                    .map(lang -> sandbox.runTests(lang, job.source(), tests))
+                    .orElseGet(() -> new DockerSandbox.TestsResult("SANDBOX_ERROR", "Unsupported language: " + job.language(), List.of()));
+        } catch (RuntimeException e) {
+            log.error("test run {} failed in the worker", job.runId(), e);
+            r = new DockerSandbox.TestsResult("SANDBOX_ERROR", "The runner hit an internal error.", List.of());
+        }
+        long ms = r.tests().stream().mapToLong(DockerSandbox.TestResult::timeMs).max().orElse(0);
+        log.info("test run {} ({}, {} tests) in room {}: {}", job.runId(), job.language(), tests.size(), job.roomCode(), r.status());
+        return new RunCompleted(job.runId(), job.roomCode(), job.userId(), job.username(), job.language(),
+                r.status(), null, "", r.stderr(), ms, false, r.tests());
     }
 
     @Configuration

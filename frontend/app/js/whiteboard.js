@@ -76,6 +76,32 @@ export class Whiteboard {
     this.doc.transact(() => this.strokes.delete(0, this.strokes.length), LOCAL);
   }
   resetView() { this.view = { x: 0, y: 0, scale: 1 }; this.invalidate(); }
+
+  /** Every stroke on white, cropped to the drawing, as a PNG blob (null when the board is empty). */
+  exportPng(padding = 40, maxSide = 4096) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    this.strokes.forEach((s) => {
+      const p = s.pts || [], r = (s.size || 1) / 2;
+      for (let i = 0; i + 1 < p.length; i += 2) {
+        minX = Math.min(minX, p[i] - r); maxX = Math.max(maxX, p[i] + r);
+        minY = Math.min(minY, p[i + 1] - r); maxY = Math.max(maxY, p[i + 1] + r);
+      }
+    });
+    if (minX === Infinity) return Promise.resolve(null);
+    const w = maxX - minX + padding * 2, h = maxY - minY + padding * 2;
+    const scale = Math.min(2, maxSide / Math.max(w, h));   // sharp, but never a giant image
+    const out = document.createElement("canvas");
+    out.width = Math.ceil(w * scale);
+    out.height = Math.ceil(h * scale);
+    const ctx = out.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.setTransform(scale, 0, 0, scale, (padding - minX) * scale, (padding - minY) * scale);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    this.strokes.forEach((s) => drawStroke(ctx, s));
+    return new Promise((resolve) => out.toBlob(resolve, "image/png"));
+  }
   zoomBy(factor) {
     const r = this.canvas.getBoundingClientRect();
     this.zoomAt(r.width / 2, r.height / 2, factor);

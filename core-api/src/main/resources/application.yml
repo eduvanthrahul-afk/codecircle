@@ -49,6 +49,8 @@ codecircle:
     ttl: ${JWT_TTL:PT24H}
   codeforces:
     base-url: ${CF_BASE_URL:https://codeforces.com/api}
+    # Problem pages, for sample tests (the API doesn't have them).
+    site-url: ${CF_SITE_URL:https://codeforces.com}
     # Codeforces asks for at most one call per 2 s; keep a small safety margin.
     min-interval: ${CF_MIN_INTERVAL:PT2.1S}
     problem-sync-cron: ${CF_PROBLEM_SYNC_CRON:0 30 3 * * *}

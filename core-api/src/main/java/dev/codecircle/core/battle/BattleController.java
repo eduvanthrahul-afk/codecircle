@@ -6,6 +6,7 @@ import dev.codecircle.core.events.KafkaEvents;
 import dev.codecircle.core.events.Topics;
 import dev.codecircle.core.room.RoomEvents;
 import dev.codecircle.core.room.RoomMemberRepository;
+import dev.codecircle.core.room.RoomProblems;
 import dev.codecircle.core.room.RoomRepository;
 import dev.codecircle.core.room.RoomService;
 import org.slf4j.Logger;
@@ -14,6 +15,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 public class BattleController {
@@ -34,8 +38,8 @@ public class BattleController {
     }
 
     @GetMapping("/api/rooms/{code}/submissions")
-    public List<BattleService.SubmissionView> submissions(@PathVariable String code) {
-        return battles.submissions(code);
+    public List<BattleService.SubmissionView> submissions(@AuthenticationPrincipal Jwt jwt, @PathVariable String code) {
+        return battles.submissions(code, UUID.fromString(jwt.getSubject()));
     }
 
     /** Consumes verdicts from the poller. */
@@ -78,10 +82,10 @@ public class BattleController {
     static class Wiring {
         @Bean
         BattleService battleService(RoomRepository rooms, RoomMemberRepository members,
-                                    RoomSubmissionRepository submissions, CfAccountRepository cfAccounts,
-                                    RoomService roomService, RoomEvents roomEvents, CfWatchStore watches,
-                                    KafkaEvents kafka, PlatformTransactionManager txManager) {
-            return new BattleService(rooms, members, submissions, cfAccounts, roomService, roomEvents,
+                                    RoomSubmissionRepository submissions, RoomProblems problems,
+                                    CfAccountRepository cfAccounts, RoomService roomService, RoomEvents roomEvents,
+                                    CfWatchStore watches, KafkaEvents kafka, PlatformTransactionManager txManager) {
+            return new BattleService(rooms, members, submissions, problems, cfAccounts, roomService, roomEvents,
                     watches, kafka, new TransactionTemplate(txManager), Clock.systemUTC());
         }
     }
