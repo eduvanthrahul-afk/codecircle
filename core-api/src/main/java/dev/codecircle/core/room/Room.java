@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -16,8 +17,23 @@ public class Room {
 
     public enum Status { WAITING, RUNNING, FINISHED }
 
+    /** BATTLE races on a Codeforces problem; STUDY has a shared editor and whiteboard and never starts. */
+    public enum Kind { BATTLE, STUDY }
+
     @Id
     private UUID id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private Kind kind = Kind.BATTLE;
+
+    /** Study rooms only: while locked, only the host can draw (teaching mode). */
+    @Column(name = "whiteboard_locked", nullable = false)
+    private boolean whiteboardLocked;
+
+    /** Created by the matchmaker; the only battles that change ratings. */
+    @Column(nullable = false)
+    private boolean ranked;
 
     @Column(nullable = false, unique = true, length = 8)
     private String code;
@@ -59,8 +75,22 @@ public class Room {
     @Column(name = "winner_id")
     private UUID winnerId;
 
+    @Column(name = "finished_at")
+    private Instant finishedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    /** Comma-separated Codeforces tags; empty means any problem. */
+    @Column(nullable = false, length = 400)
+    private String tags = "";
+
+    @Column(name = "problem_count", nullable = false)
+    private int problemCount = 1;
+
+    /** Non-members may watch a running or finished battle. */
+    @Column(name = "allow_spectators", nullable = false)
+    private boolean allowSpectators = true;
 
     protected Room() {
         // for JPA
@@ -77,24 +107,67 @@ public class Room {
         this.createdAt = now;
     }
 
-    public void start(ProblemPicker.Picked problem, Instant now) {
-        this.problemContestId = problem.contestId();
-        this.problemIndex = problem.index();
-        this.problemName = problem.name();
-        this.problemRating = problem.rating();
+    /** A friend battle with options. */
+    public static Room battle(String code, UUID hostId, int minRating, int maxRating, int durationMinutes,
+                              List<String> tags, int problemCount, boolean allowSpectators, Instant now) {
+        Room room = new Room(code, hostId, minRating, maxRating, durationMinutes, now);
+        room.tags = String.join(",", tags);
+        room.problemCount = problemCount;
+        room.allowSpectators = allowSpectators;
+        return room;
+    }
+
+    public static Room study(String code, UUID hostId, Instant now) {
+        Room room = new Room(code, hostId, 800, 3500, 0, now);
+        room.kind = Kind.STUDY;
+        return room;
+    }
+
+    public static Room ranked(String code, UUID hostId, int minRating, int maxRating, int durationMinutes, Instant now) {
+        Room room = new Room(code, hostId, minRating, maxRating, durationMinutes, now);
+        room.ranked = true;
+        return room;
+    }
+
+    public void lockWhiteboard(boolean locked) { this.whiteboardLocked = locked; }
+
+    /** @param first the easiest problem of the round; all of them are in room_problems */
+    public void start(ProblemPicker.Picked first, Instant now) {
+        setProblem(first.contestId(), first.index(), first.name(), first.rating());
         this.startedAt = now;
         this.endsAt = now.plusSeconds(durationMinutes * 60L);
         this.status = Status.RUNNING;
     }
 
-    public void finish(UUID winnerId) {
+    /** @param winnerId null when the clock ran out with nobody Accepted */
+    public void finish(UUID winnerId, Instant now) {
         this.status = Status.FINISHED;
         this.winnerId = winnerId;
+        this.finishedAt = now;
+    }
+
+    /** Study rooms: the problem everyone is working on, or null to clear it. */
+    public void setStudyProblem(ProblemPicker.Picked problem) {
+        if (problem == null) {
+            setProblem(null, null, null, null);
+        } else {
+            setProblem(problem.contestId(), problem.index(), problem.name(), problem.rating() == 0 ? null : problem.rating());
+        }
+    }
+
+    private void setProblem(Integer contestId, String index, String name, Integer rating) {
+        this.problemContestId = contestId;
+        this.problemIndex = index;
+        this.problemName = name;
+        this.problemRating = rating;
     }
 
     public void transferHost(UUID newHost) { this.hostId = newHost; }
 
     public UUID getId() { return id; }
+    public Kind getKind() { return kind; }
+    public boolean isWhiteboardLocked() { return whiteboardLocked; }
+    public boolean isRanked() { return ranked; }
     public String getCode() { return code; }
     public UUID getHostId() { return hostId; }
     public Status getStatus() { return status; }
@@ -108,5 +181,12 @@ public class Room {
     public Instant getStartedAt() { return startedAt; }
     public Instant getEndsAt() { return endsAt; }
     public UUID getWinnerId() { return winnerId; }
+    public Instant getFinishedAt() { return finishedAt; }
+    public String getProblemKey() { return problemContestId == null ? null : problemContestId + problemIndex; }
     public Instant getCreatedAt() { return createdAt; }
+    public int getProblemCount() { return problemCount; }
+    public boolean isAllowSpectators() { return allowSpectators; }
+    public List<String> getTags() {
+        return tags == null || tags.isBlank() ? List.of() : List.of(tags.split(","));
+    }
 }

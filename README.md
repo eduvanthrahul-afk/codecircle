@@ -3,10 +3,14 @@
 Compete and study DSA with friends.
 
 - **Battle rooms:** create a room, invite friends, everyone gets the same Codeforces
-  problem, and the first accepted solution wins. Verdicts update live.
-- **Ranked matchmaking:** 1v1 against players of similar rating, with Elo ratings and leaderboards.
+  problems. Pick the rating range, time limit, tags and 1–5 problems per round. Verdicts
+  and the scoreboard update live, and spectators can watch.
+- **Ranked matchmaking:** 1v1 against players of similar rating, with Elo ratings,
+  leaderboards and rematches.
+- **Friends:** add friends, see who's online and where, and invite them into rooms.
+- **Profiles:** record, rating graph, recent battles and problems solved in battles.
 - **Study rooms:** a shared live code editor with a Run button (sandboxed in Docker),
-  an infinite whiteboard, and shared notes.
+  Codeforces problems with their sample tests, an infinite whiteboard, and export.
 
 ## Tech stack
 Java 21 · Spring Boot 4 · PostgreSQL · Redis · Kafka · WebSockets · Docker · Yjs (CRDT) · React

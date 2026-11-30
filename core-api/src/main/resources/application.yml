@@ -24,6 +24,7 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        max.block.ms: 5000   # fail fast instead of hanging a request when Kafka is down
     consumer:
       group-id: core-api
       auto-offset-reset: earliest
@@ -48,6 +49,15 @@ codecircle:
     ttl: ${JWT_TTL:PT24H}
   codeforces:
     base-url: ${CF_BASE_URL:https://codeforces.com/api}
+    # Problem pages, for sample tests (the API doesn't have them).
+    site-url: ${CF_SITE_URL:https://codeforces.com}
     # Codeforces asks for at most one call per 2 s; keep a small safety margin.
     min-interval: ${CF_MIN_INTERVAL:PT2.1S}
     problem-sync-cron: ${CF_PROBLEM_SYNC_CRON:0 30 3 * * *}
+    # One recentStatus call per cycle covers every live battle. Slower than min-interval
+    # on purpose, so other Codeforces calls still get rate-limit slots.
+    poll-interval: ${CF_POLL_INTERVAL:PT3S}
+  kafka:
+    replicas: ${KAFKA_REPLICAS:1}
+  # Origins the web app is served from (CORS for /api, origin check for /ws).
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}

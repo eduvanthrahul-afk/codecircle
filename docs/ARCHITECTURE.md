@@ -92,8 +92,142 @@ Users are limited to 10 runs/min.
 | Redis | well under 5k ops/s |
 | Deployment | one 4 vCPU / 16–24 GB VM running Docker Compose |
 
-Verified with a k6 load test (`load-tests/`), whose results are recorded in the README.
+These are estimates. A k6 load test (`load-tests/`, not written yet) will check them,
+and its results will go in the README.
 
 ### 6. Observability
 Spring Actuator + Micrometer → Prometheus → Grafana: request latency, WebSocket
 sessions, Kafka consumer lag, judge queue depth, Codeforces API calls/min.
+
+## Battle flow (implemented)
+
+```
+POST /api/rooms/{code}/start
+  └─ RoomService: pick an unsolved problem, row-lock the room, RUNNING
+       ├─ Redis PUBLISH room:{code}  "started"  ──► every instance ──► sockets in the room
+       └─ Kafka cf.watch.requested ──► CfWatchRegistrar ──► Redis hash cf:watch
+
+CfVerdictPoller (leader only, every 3 s)
+  └─ problemset.recentStatus(1000) ∩ cf:watch ──► Kafka cf.verdict.detected
+
+BattleService (consumer group core-api-battles)
+  └─ row-lock room, insert room_submissions (PK = CF submission id, so redelivery is a no-op)
+       ├─ Redis PUBLISH room:{code}  "verdict"
+       └─ first OK inside the clock ─► FINISHED, winner set
+            ├─ Redis PUBLISH room:{code}  "finished"
+            ├─ Kafka match.finished  (ratings consumer, next)
+            └─ remove watches
+
+Timeouts (every instance, every 10 s): RUNNING rooms past ends_at + 45 s grace ─► FINISHED, no winner
+```
+
+WebSocket: `GET /ws/rooms/{code}?token=<jwt>`. The server sends a `snapshot`, then one
+JSON event per change: `{"type": "...", "room": {...}, "detail": {...}}`. Clients may
+send `ping` and get `pong`. An instance subscribes to `room:{code}` only while it has a
+socket in that room. Each socket has a bounded send buffer (256 KB / 5 s); a client that
+can't keep up is disconnected so it can't slow the rest of the room.
+
+## Study rooms (implemented)
+
+```
+browser ── y-websocket ──► collab-server (Node) ── GET /api/rooms/{code} ──► core-api   (auth + membership, on connect)
+   │                          │   ▲
+   │                          │   └── Redis SUBSCRIBE room:{code}   (lock changes, members leaving, room closed)
+   │                          └────── Redis SET collab:doc:{code}/{code|board}   (state, debounced 2 s, 7-day TTL)
+   └── REST + /ws/rooms/{code} ──► core-api   (create, join, leave, lock)
+```
+
+- Two Yjs documents per room: `{code}/code` (Y.Text + language) and `{code}/board`
+  (Y.Array of strokes). They are separate so the whiteboard can be locked without
+  locking the editor.
+- **Teaching lock is enforced on the server.** While locked, the collab server drops
+  every sync write from non-hosts on the board document; reads (sync step 1) still work.
+- Strokes are only committed on pointer-up. The stroke in progress and each pointer
+  travel through Yjs awareness (not the document), so others see drawing live and the
+  document only holds finished strokes.
+- The client turns off y-websocket's BroadcastChannel sync, so tabs in the same browser
+  can't sync past the server (and past the lock).
+
+### Run button (implemented)
+
+```
+POST /api/rooms/{code}/runs  ─► core-api: member of a study room? ≤64 KB? ≤10 runs/min/user (Redis)?
+                                  └─ Kafka code.run.requested (key = room) ──► judge-worker × N (group "judge")
+                                                                                 └─ docker run (locked down, see §4)
+room event "run_result" ◄── core-api ◄── Kafka code.run.completed ◄──────────────┘
+```
+
+- The API answers `202` right away; the result reaches everyone in the room as a live event.
+- A shell script inside the container reports the program's own exit code and run time
+  on the last line of stderr, so a timeout (exit 124, or 137 after the limit) is told
+  apart from an out-of-memory kill (137 before the limit) and from Docker failing to start.
+- Output is capped at 64 KB stdout / 16 KB stderr while still being drained, and the host
+  kills the container after a 30 s wall clock.
+- Any failure becomes a `SANDBOX_ERROR` result instead of an exception, so one bad job
+  can't block its partition. Both services declare the topics, so start order doesn't matter.
+- The images' `/bin/sh` is dash, which can't parse `"$(( (e - s) / 1000000 ))"` inside
+  quotes. The scripts compute every value into a variable first, and a test checks this.
+
+### Problems and sample tests (implemented)
+
+- Any member can set the room's problem (`POST /api/rooms/{code}/problem` with
+  `{contestId, index}`, or `{random: true, minRating, maxRating}` for one nobody in the room
+  has solved). Everyone gets a `problem_set` event.
+- `GET /api/problems/{contestId}/{index}/samples`: the Codeforces API has no samples, so
+  core-api reads the problem page once (sharing the Codeforces rate limit) and keeps the
+  samples in Redis for 30 days.
+- A run with `tests: [{input, expected}]` (max 10, 128 KB) compiles once and runs every
+  test in one container. Each test's output goes to a file and comes back as one base64
+  line on stdout, so nothing the program prints can fake a result. Comparison ignores
+  trailing spaces and trailing blank lines, like Codeforces.
+- Tests and stdin belong to each user; the code, board and problem are shared. Code and
+  board can be downloaded (source file, PNG of the board cropped to the drawing).
+
+## Ranked 1v1 (implemented)
+
+- **Queue:** Redis sorted set `mm:queue` (score = rating) plus join times. One leader
+  (Redis lease) pairs players every second: longest-waiting first, closest rating, and
+  both players' windows must allow it (±100, +50 every 10 s waiting, max ±600).
+- **Match:** a ranked room with both players, started immediately on a problem around
+  their Codeforces ratings. Nobody else can join, and nobody can leave mid-match.
+- **Ratings:** the `ratings` consumer of `match.finished` applies Elo (K = 40 for the first
+  10 games, then 24; no winner = draw), locking both user rows in id order. `rating_changes`
+  is the history and the idempotency key. Friend battles never change ratings.
+- **Leaderboard:** Redis sorted set `lb:global`, rebuilt from Postgres if Redis is empty.
+- **Rematch:** both players press Rematch (votes in Redis, 5 min); the second vote starts a
+  new ranked match between them. At most 3 ranked rematches per pair per day, so two
+  accounts can't farm rating off each other.
+
+## Battle options and rounds (implemented)
+
+- Friend battles take a rating range, a time limit, **1–5 problems**, up to 5 **tags**
+  (a problem qualifies if it has any of them) and whether **spectators** may watch.
+- All problems of a round are in `room_problems` (easiest first); `rooms.problem_*` keeps
+  the first so ranked and older code read it unchanged. The poller gets one watch per
+  problem, and each verdict carries its problem key.
+- **Scoring:** solving every problem wins on the spot (with one problem, that's first
+  Accepted). When time runs out, most solved wins, ties go to the earliest last solve, and
+  an exact tie or nothing solved is a draw. Tries after a solve don't count.
+- **Spectators:** anyone may see a waiting room (to join it). Once it starts, non-members
+  need `allow_spectators`; the REST endpoints answer 403 and the socket closes with 4403.
+  `#/room/{code}/watch` opens a room without joining it.
+- **Rematch** for friend battles: the first player to ask creates one room with the same
+  settings (Redis `SETNX`), and everyone who asks after lands in that same room.
+
+## Friends, presence and invites (implemented)
+
+- `friendships`: one row per pair (unique on the unordered pair), `PENDING` until accepted.
+  Asking someone who already asked you accepts. Decline, cancel and unfriend delete the row.
+- **Presence:** the web app sends `POST /api/presence {activity, roomCode}` every 20 s.
+  Each user has a Redis key with a 50 s TTL, so a closed tab goes offline on its own, on
+  every instance. Friends see "online", "in a battle" or "in a study room".
+- **Invites:** friends only, to rooms that can still be joined. They're kept in a Redis hash
+  per invitee for 10 minutes and come back in the heartbeat response, so invites need no
+  extra socket. Stale ones (room started or closed, already joined) are dropped.
+
+## Profiles (implemented)
+
+`GET /api/users/{username}`: record (battles, wins, losses, draws, ranked W-L-D), rating
+history from `rating_changes`, the last 20 battles, problems solved in battles, and the
+strongest tags (joined with `cf_problems`). Every list is capped, and each query is
+indexed by user.
