@@ -5,7 +5,7 @@ name: codecircle
 services:
   postgres:
     image: postgres:17-alpine
-    environment:
+    environment: &postgres-env
       POSTGRES_DB: ${POSTGRES_DB:-codecircle}
       POSTGRES_USER: ${POSTGRES_USER:-codecircle}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codecircle}
@@ -48,6 +48,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_NUM_PARTITIONS: 3
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms512m"
     ports:
       - "29092:29092"
     volumes:
@@ -57,6 +58,79 @@ services:
       interval: 10s
       timeout: 10s
       retries: 12
+
+  # ---- Application services ------------------------------------------------------------
+  # `docker compose up` starts only the infrastructure above (for local development).
+  # `docker compose --profile app up -d --build` starts the whole app on http://localhost:8080.
+
+  core-api:
+    profiles: [app]
+    build: ./core-api
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+    environment:
+      <<: *postgres-env  # POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD, same as the postgres service
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      KAFKA_BOOTSTRAP: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*,https://*.app.github.dev}
+      DB_POOL_SIZE: 10
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      start_period: 90s
+      retries: 10
+
+  collab-server:
+    profiles: [app]
+    build: ./collab-server
+    restart: unless-stopped
+    depends_on:
+      redis: { condition: service_healthy }
+      core-api: { condition: service_healthy }
+    environment:
+      REDIS_URL: redis://redis:6379
+      CORE_API_URL: http://core-api:8080
+      JWT_SECRET: ${JWT_SECRET:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*,https://*.app.github.dev}
+    mem_limit: 256m
+
+  # Runs each submission in a throwaway sibling container through the host's Docker socket
+  # (root-equivalent on the host: only run this on a machine dedicated to CodeCircle).
+  # Run folders live at the SAME path on the host and in this container, so the host's
+  # Docker daemon can bind-mount them into the sandbox.
+  judge-worker:
+    profiles: [app]
+    build: ./judge-worker
+    restart: unless-stopped
+    depends_on:
+      kafka: { condition: service_healthy }
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
+      JAVA_TOOL_OPTIONS: "-Xmx256m -Djava.io.tmpdir=/tmp/codecircle-judge"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/codecircle-judge:/tmp/codecircle-judge
+    mem_limit: 512m
+
+  # Single entry point: serves the web app and proxies /api, /ws and /collab.
+  web:
+    profiles: [app]
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    depends_on: [core-api, collab-server]
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./frontend:/srv/frontend:ro
 
 volumes:
   pgdata:

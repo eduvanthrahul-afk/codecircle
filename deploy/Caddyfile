@@ -1,0 +1,30 @@
+# One origin for the whole app, so it works behind a single forwarded port
+# (GitHub Codespaces, a tunnel, or a VM). Add a domain instead of :8080 for automatic HTTPS.
+:8080 {
+	encode zstd gzip
+
+	# REST API and live room sockets
+	handle /api/* {
+		reverse_proxy core-api:8080
+	}
+	handle /ws/* {
+		reverse_proxy core-api:8080
+	}
+
+	# Shared editor and whiteboard (y-websocket): /collab/ABC123/code -> /ABC123/code
+	handle_path /collab/* {
+		reverse_proxy collab-server:1234
+	}
+
+	handle /landing/* {
+		root * /srv/frontend
+		file_server
+	}
+
+	# The single-page app
+	handle {
+		root * /srv/frontend/app
+		try_files {path} /index.html
+		file_server
+	}
+}
