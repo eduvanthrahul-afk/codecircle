@@ -10,10 +10,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Patrick+Hand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
-<!-- Where the backend runs. Change this when deploying. -->
+<!-- Where the backend runs. The dev server (node serve.cjs on :5173) talks to the services on
+     their own ports; anywhere else (Docker Compose behind Caddy) they share this page's origin. -->
 <script>
-  window.CODECIRCLE_API = window.CODECIRCLE_API || "http://localhost:8080";
-  window.CODECIRCLE_COLLAB = window.CODECIRCLE_COLLAB || "ws://localhost:1234";
+  (function () {
+    var dev = location.port === "5173";
+    var wsBase = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
+    window.CODECIRCLE_API = window.CODECIRCLE_API || (dev ? "http://localhost:8080" : location.origin);
+    window.CODECIRCLE_COLLAB = window.CODECIRCLE_COLLAB || (dev ? "ws://localhost:1234" : wsBase + "/collab");
+  })();
 </script>
 <script type="module" src="js/app.js"></script>
 </head>
