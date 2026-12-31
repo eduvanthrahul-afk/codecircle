@@ -77,10 +77,10 @@ Solution:
 
 ### 4. Judge sandbox
 Each run gets a throwaway container:
-`--network none --memory 256m --cpus 0.5 --pids-limit 64 --read-only --user 1000 --cap-drop ALL --security-opt no-new-privileges`,
+`--network none --memory 256m --cpus 1 --pids-limit 64 --read-only --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges`,
 with a tmpfs `/tmp` and a hard wall-clock kill.
 Each worker runs at most `JUDGE_CONCURRENCY` containers (default 2), and Compose starts `JUDGE_WORKERS` workers (default 3).
-Rough capacity: a run takes about 1–2 s, so 3 workers × 4 slots gives about 6–12 runs/s.
+Measured: 3 workers × 2 slots finished a mixed burst of 60 runs in about 15 s, so about 4 runs/s.
 Users are limited to 10 runs/min.
 
 ### 5. Capacity estimate (1k concurrent users)
@@ -92,8 +92,8 @@ Users are limited to 10 runs/min.
 | Redis | well under 5k ops/s |
 | Deployment | one 4 vCPU / 16–24 GB VM running Docker Compose |
 
-These are estimates. A k6 load test (`load-tests/`, not written yet) will check them,
-and its results will go in the README.
+These were estimates. [LOAD_TEST.md](LOAD_TEST.md) has measurements with 2,000 simulated users: the
+heap estimate was too low, and `core-api` now gets 2 GB.
 
 ### 6. Observability
 Spring Actuator + Micrometer → Prometheus → Grafana: request latency, WebSocket

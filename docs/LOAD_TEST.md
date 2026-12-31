@@ -6,32 +6,33 @@ with about 7.6 GB). The app, its databases and the simulated users all shared th
 ## Result
 
 - **Normal use is fine.** With 2,000 people online, 95% of requests finished in under 10 ms.
-- **`core-api` needs more than 768 MB.** That is still the limit in `docker-compose.yml`, and with it
-  about half of 2,000 users failed to reconnect when everyone dropped at once. With 2 GB, nobody did.
+- **`core-api` needed more than 768 MB.** With that limit, about half of 2,000 users failed to reconnect
+  when everyone dropped at once. The limit is now 2 GB, and nobody did.
 - **Code runs, logins and lost live updates were the other problems.** They are fixed below.
 
 ### Before and after, `core-api` at 2 GB
 
 | | Before | After |
 |---|---|---|
-| 60 people press Run together: median wait | 24.4 s | **7.7 s** |
-| ... the last one | 7 of 60 still missing after 45 s | **all 60 done in 15.6 s** |
+| 60 people press Run together: median wait | 24.4 s | **7.7 s and 8.8 s** (two runs) |
+| ... the last one | 7 of 60 still missing after 45 s | **all 60 done in 15.6 s and 14.8 s** |
 | 300 logins together: other requests, median | about 1,000 ms | **about 4 ms** |
-| ... the logins themselves, median / slowest | 1.4 s / 2.4 s | 2.8 s / 5.5 s |
-| 2,000 live sockets reconnect at once | 2.3 s, no errors | 1.6 s, no errors |
+| ... the logins themselves, median / slowest | 1.4 s / 2.4 s | 2.8 s / 5.5 s (2.8 s / 5.3 s) |
+| 2,000 live sockets reconnect at once | 2.3 s, no errors | 1.6 s and 2.8 s, no errors |
 | Rooms left without live updates after a mass reconnect | 1 to 13 of 250 | **0 of 250** |
 
 Logins in a burst take longer on purpose: they now queue instead of slowing everyone else down.
 
-### `core-api` at 768 MB (the current setting)
+### `core-api` at 768 MB (the old limit)
 
-| | Before | After |
+| | Before | With fixes 1 to 4 below |
 |---|---|---|
 | 2,000 live sockets reconnect at once | 751 failed, then out of memory and a restart | 990 failed, no restart |
 | 60 runs together | API down | 54 results arrived; about half the users were disconnected by then |
 
 The simulated users don't retry a failed connection. Real browsers do, so people would see a delay
-rather than a permanent failure, but the retries add load at the worst moment.
+rather than a permanent failure, but the retries add load at the worst moment. The test also reconnects
+everyone in the same instant, which is harsher than the browsers' new random delay.
 
 ## What we changed
 
@@ -46,11 +47,12 @@ rather than a permanent failure, but the retries add load at the worst moment.
 4. **Live updates.** The test showed that rooms could silently stop getting events when many people
    connected at once, because Redis subscriptions were changed concurrently. They now change one at a time.
 
+5. **Memory and reconnects.** `core-api` gets 2 GB (`CORE_MEM` changes it). Browsers reconnect at a random
+   moment in the first 5 seconds, instead of all after about half a second.
+
 ## Still to do
 
-- **Raise `mem_limit` for `core-api` to 2 GB** in `docker-compose.yml`, and spread browser reconnects over
-  a few seconds in `live.js` (the first retry varies by only 0.3 s).
-- **Watch Caddy's memory.** It grew to 850-950 MB with 2,000 users and has no limit. We don't know yet
+- **Watch Caddy's memory.** It grew to 800-950 MB with 2,000 users and has no limit. We don't know yet
   whether it levels off; that needs a longer test.
 - **Run judge workers on their own machine** in production. Each run can use a full core. More than 6 at
   once also needs more partitions on `code.run.requested`.
@@ -93,8 +95,8 @@ docker compose --profile app build
 (cd collab-server && npm ci)
 docker compose --profile app stop
 
-./loadtest/run.sh                         # core-api at its normal memory limit
-CORE_MEM=2g ./loadtest/run.sh             # the same test with 2 GB
+./loadtest/run.sh                         # the settings we ship
+CORE_MEM=768m ./loadtest/run.sh           # the same test with the old memory limit
 SCRIPT=reconnect.mjs ./loadtest/run.sh    # only the live update check
 
 docker compose --profile app up -d
