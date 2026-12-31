@@ -5,8 +5,6 @@ import dev.codecircle.core.codeforces.CodeforcesException;
 import dev.codecircle.core.codeforces.link.CfAccount;
 import dev.codecircle.core.codeforces.link.CfAccountRepository;
 import dev.codecircle.core.common.ApiException;
-import dev.codecircle.core.user.User;
-import dev.codecircle.core.user.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -15,7 +13,6 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -41,7 +38,6 @@ public class RoomService {
 
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
-    private final UserRepository users;
     private final CfAccountRepository cfAccounts;
     private final CfSolvedCache solvedCache;
     private final ProblemPicker picker;
@@ -51,7 +47,7 @@ public class RoomService {
     private final Clock clock;
     private final RoomListener listener;
 
-    public RoomService(RoomRepository rooms, RoomMemberRepository members, UserRepository users,
+    public RoomService(RoomRepository rooms, RoomMemberRepository members,
                        CfAccountRepository cfAccounts, CfSolvedCache solvedCache, ProblemPicker picker,
                        RoomProblems problems, RoomCodes codes, TransactionTemplate tx, Clock clock,
                        RoomListener listener) {
@@ -59,7 +55,6 @@ public class RoomService {
         this.listener = listener;
         this.rooms = rooms;
         this.members = members;
-        this.users = users;
         this.cfAccounts = cfAccounts;
         this.solvedCache = solvedCache;
         this.picker = picker;
@@ -412,14 +407,8 @@ public class RoomService {
     }
 
     public RoomView toView(Room room) {
-        List<RoomMember> list = members.findByKeyRoomIdOrderByJoinedAt(room.getId());
-        List<UUID> ids = list.stream().map(RoomMember::getUserId).toList();
-        Map<UUID, String> names = users.findAllById(ids).stream()
-                .collect(Collectors.toMap(User::getId, User::getUsername));
-        Map<UUID, String> handles = cfAccounts.findAllById(ids).stream()
-                .collect(Collectors.toMap(CfAccount::getUserId, CfAccount::getHandle));
-        List<MemberView> memberViews = ids.stream()
-                .map(id -> new MemberView(id, names.get(id), handles.get(id), id.equals(room.getHostId())))
+        List<MemberView> memberViews = members.findRows(room.getId()).stream()
+                .map(m -> new MemberView(m.userId(), m.username(), m.handle(), m.userId().equals(room.getHostId())))
                 .toList();
         ProblemView problem = room.getProblemContestId() == null ? null : new ProblemView(
                 room.getProblemContestId(), room.getProblemIndex(), room.getProblemName(),

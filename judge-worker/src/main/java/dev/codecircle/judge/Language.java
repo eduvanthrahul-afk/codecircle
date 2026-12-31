@@ -5,7 +5,8 @@ import java.util.Optional;
 /** How to compile and run each supported language inside its container image. */
 public enum Language {
 
-    CPP("cpp", "gcc:14", "main.cpp", "g++ -O2 -std=c++17 -pipe -o main main.cpp", "./main", 2),
+    /** Built from judge-worker/cpp: gcc:14 plus a precompiled bits/stdc++.h for exactly these flags. */
+    CPP("cpp", "codecircle-judge-cpp:14", "main.cpp", "g++ -O2 -std=c++17 -pipe -o main main.cpp", "./main", 2),
     JAVA("java", "eclipse-temurin:21-jdk", "Main.java", "javac -J-Xmx192m Main.java",
             "java -Xmx192m -Xss64m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 Main", 4),
     PYTHON("python", "python:3.13-slim", "main.py", null, "python3 main.py", 4);

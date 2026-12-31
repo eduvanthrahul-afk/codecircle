@@ -11,6 +11,7 @@ if [[ ! -f .env ]]; then
     echo "POSTGRES_USER=codecircle"
     echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
     echo "JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
+    echo "JUDGE_WORKERS=1"  # small machines: 2 programs at once is plenty
   } > .env
 fi
 

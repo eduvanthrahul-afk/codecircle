@@ -98,22 +98,39 @@ export function createCollabServer({
 
   // ------------------------------------------------------------------ documents
 
+  /**
+   * Reads the saved document. If that fails, forget it and let the client reconnect: opening it
+   * empty would show people a blank room, and the next save would overwrite their work.
+   */
+  async function load(shared) {
+    try {
+      if (redis) {
+        const saved = await redis.client.get(`collab:doc:${shared.name}`); // base64 of the full document state
+        if (saved) Y.applyUpdate(shared.doc, Buffer.from(saved, "base64"), "load");
+      }
+      shared.loaded = true;
+    } catch (e) {
+      docs.delete(shared.name);
+      shared.awareness.destroy();
+      shared.doc.destroy();
+      throw e;
+    }
+  }
+
   async function getDoc(name, code, kind) {
     let shared = docs.get(name);
     if (shared) {
       clearTimeout(shared.unloadTimer);
+      await shared.ready; // someone else is still loading it
       return shared;
     }
     const doc = new Y.Doc({ gc: true });
     const awareness = new awarenessProtocol.Awareness(doc);
     awareness.setLocalState(null); // the server has no presence of its own
-    shared = { name, code, kind, doc, awareness, conns: new Map(), saveTimer: null, unloadTimer: null };
+    shared = { name, code, kind, doc, awareness, conns: new Map(), saveTimer: null, unloadTimer: null, loaded: false, ready: null };
     docs.set(name, shared);
-
-    if (redis) {
-      const saved = await redis.client.get(`collab:doc:${name}`); // base64 of the full document state
-      if (saved) Y.applyUpdate(doc, Buffer.from(saved, "base64"), "load");
-    }
+    shared.ready = load(shared);
+    await shared.ready;
 
     doc.on("update", (update, origin) => {
       const encoder = encoding.createEncoder();
@@ -150,7 +167,7 @@ export function createCollabServer({
   async function save(shared) {
     clearTimeout(shared.saveTimer);
     shared.saveTimer = null;
-    if (!redis) return;
+    if (!redis || !shared.loaded) return;
     const state = Buffer.from(Y.encodeStateAsUpdate(shared.doc)).toString("base64");
     await redis.client.set(`collab:doc:${shared.name}`, state, { EX: DOC_TTL_SECONDS })
       .catch((e) => log.warn(`save ${shared.name} failed: ${e.message}`));
@@ -158,9 +175,11 @@ export function createCollabServer({
 
   function maybeUnload(shared) {
     if (shared.conns.size > 0) return;
+    clearTimeout(shared.unloadTimer);
     shared.unloadTimer = setTimeout(async () => {
       if (shared.conns.size > 0) return;
       await save(shared);
+      if (shared.conns.size > 0) return; // someone came back while we were saving
       shared.awareness.destroy();
       shared.doc.destroy();
       docs.delete(shared.name);
@@ -226,7 +245,10 @@ export function createCollabServer({
     if (ws.readyState !== ws.OPEN) return;
 
     ws.userId = claims.sub;
-    const shared = await getDoc(`${code}/${kind}`, code, kind);
+    let shared;
+    try { shared = await getDoc(`${code}/${kind}`, code, kind); }
+    catch (e) { log.warn(`load ${code}/${kind} failed: ${e.message}`); return ws.close(1011, "try again"); }
+    if (ws.readyState !== ws.OPEN) return maybeUnload(shared); // left while it was loading
     shared.conns.set(ws, new Set());
 
     ws.removeAllListeners("message");

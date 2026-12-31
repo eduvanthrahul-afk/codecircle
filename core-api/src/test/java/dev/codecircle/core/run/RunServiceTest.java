@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +46,7 @@ class RunServiceTest {
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
+    private final RunQueue queue = mock(RunQueue.class);
     private final AtomicLong counter = new AtomicLong();
     private final User user = new User("rahul", "r@x.test", "h");
     private RunService service;
@@ -53,11 +55,12 @@ class RunServiceTest {
     @BeforeEach
     void setUp() {
         service = new RunService(rooms, members, users, mock(RoomService.class), mock(RoomEvents.class), kafka,
-                redis, Clock.fixed(NOW, ZoneOffset.UTC));
+                redis, queue, Clock.fixed(NOW, ZoneOffset.UTC));
         study = Room.study("STD234", user.getId(), NOW);
         when(rooms.findByCode("STD234")).thenReturn(Optional.of(study));
         when(members.existsById(new RoomMember.Key(study.getId(), user.getId()))).thenReturn(true);
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        when(kafka.send(any(), any(), any())).thenReturn(CompletableFuture.completedFuture(null));
         when(redis.opsForValue()).thenReturn(values);
         when(values.increment(anyString())).thenAnswer(inv -> counter.incrementAndGet());
     }
@@ -72,6 +75,20 @@ class RunServiceTest {
         assertThat(sent.runId()).isEqualTo(accepted.runId());
         assertThat(sent.username()).isEqualTo("rahul");
         assertThat(sent.stdin()).isEqualTo("1 2");
+    }
+
+    @Test
+    void reportsHowManyRunsAreAhead() {
+        when(queue.add(any())).thenReturn(4L);
+        assertThat(service.request(user.getId(), "STD234", "cpp", "int main(){}", "").ahead()).isEqualTo(4);
+        verify(queue, never()).remove(any());
+    }
+
+    @Test
+    void aRunThatCouldNotBeQueuedStopsCounting() {
+        when(kafka.send(any(), any(), any())).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("down")));
+        UUID runId = service.request(user.getId(), "STD234", "cpp", "int main(){}", "").runId();
+        verify(queue).remove(runId);
     }
 
     @Test

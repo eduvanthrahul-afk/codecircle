@@ -29,14 +29,14 @@ class DockerSandboxTest {
         assertThat(joined).contains("--network none", "--memory 256m", "--memory-swap 256m", "--pids-limit 64",
                 "--read-only", "--cap-drop ALL", "--security-opt no-new-privileges", "--user 65534:65534", "--rm");
         assertThat(cmd).contains(Path.of("/tmp/box").toAbsolutePath() + ":/box:ro");
-        assertThat(cmd).contains("gcc:14");
+        assertThat(cmd).contains("codecircle-judge-cpp:14");
         assertThat(cmd.get(cmd.size() - 3)).isEqualTo("sh"); // image, then sh -c <script>
     }
 
     @Test
     void scriptCompilesThenRunsUnderATimeout() {
         String cpp = DockerSandbox.script(Language.CPP);
-        assertThat(cpp).contains("g++ -O2", "timeout -k 1 2 ./main < /box/input.txt", "@@cc:CE:0");
+        assertThat(cpp).contains("g++ -O2", "timeout -k 1 2 ./main < /box/input.txt 2> /tmp/.e", "@@cc:CE:0");
 
         String py = DockerSandbox.script(Language.PYTHON);
         assertThat(py).doesNotContain("@@cc:CE").contains("timeout -k 1 4 python3 main.py");
@@ -51,6 +51,18 @@ class DockerSandboxTest {
         assertThat(r.stdout()).isEqualTo("3\n");
         assertThat(r.stderr()).isEqualTo("debug line");
         assertThat(r.timeMs()).isEqualTo(12);
+    }
+
+    @Test
+    void aFloodOfStderrIsCutInsteadOfHidingTheResult() {
+        // The script cuts stderr before printing the marker, so the marker always fits.
+        assertThat(DockerSandbox.script(Language.PYTHON)).contains("head -c " + (DockerSandbox.MAX_STDERR + 1) + " /tmp/.e >&2");
+
+        var r = DockerSandbox.interpret(Language.PYTHON, out(0, "ok\n", "x".repeat(DockerSandbox.MAX_STDERR + 1) + "\n@@cc:0:12\n"));
+        assertThat(r.status()).isEqualTo("OK");
+        assertThat(r.stdout()).isEqualTo("ok\n");
+        assertThat(r.stderr()).hasSize(DockerSandbox.MAX_STDERR);
+        assertThat(r.truncated()).isTrue();
     }
 
     @Test

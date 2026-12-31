@@ -90,6 +90,7 @@ export const api = {
 
   runCode: (code, language, source, stdin, tests) =>
     request("POST", `/api/rooms/${encodeURIComponent(code)}/runs`, { language, source, stdin, tests }),
+  runPosition: (runId) => request("GET", `/api/runs/${encodeURIComponent(runId)}/position`),
   setStudyProblem: (code, contestId, index) =>
     request("POST", `/api/rooms/${encodeURIComponent(code)}/problem`, { contestId, index }),
   randomStudyProblem: (code, minRating, maxRating, tags) =>

@@ -14,6 +14,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 
@@ -98,6 +99,12 @@ public class Judge {
             this.enabled = enabled;
         }
 
+        /** The C++ image is built here, not published, so a failed pull is fine when it's present. */
+        private boolean isLocal(String image) throws IOException {
+            return new ProcessRunner.Host().run(List.of(docker, "image", "inspect", image), Duration.ofSeconds(30), 4096, 4096)
+                    .exitCode() == 0;
+        }
+
         @EventListener(ApplicationReadyEvent.class)
         void pull() {
             if (!enabled) return;
@@ -106,6 +113,7 @@ public class Judge {
                     try {
                         var out = new ProcessRunner.Host().run(List.of(docker, "pull", l.image), Duration.ofMinutes(10), 4096, 4096);
                         if (out.exitCode() == 0) log.info("Image ready: {}", l.image);
+                        else if (isLocal(l.image)) log.info("Image ready (local): {}", l.image);
                         else log.error("Couldn't pull {}: {}", l.image, out.stderr().strip());
                     } catch (Exception e) {
                         log.error("Docker isn't available ({}). Runs will fail with SANDBOX_ERROR until it is.", e.getMessage());

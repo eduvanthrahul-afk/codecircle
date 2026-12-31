@@ -17,6 +17,12 @@ Java 21 · Spring Boot 4 · PostgreSQL · Redis · Kafka · WebSockets · Docker
 
 ## Architecture
 Designed for 1,000 concurrent users; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Click the picture for the interactive 3D map, which steps through every journey from login to result.
+
+[![3D map of the CodeCircle architecture](docs/architecture.png)](https://eduvanthrahul-afk.github.io/codecircle/)
+
+Its source is [docs/architecture.html](docs/architecture.html). The live page is served from the `gh-pages` branch, so copy
+changes there as `index.html`.
 
 | Service | Role |
 |---|---|
@@ -27,12 +33,26 @@ Designed for 1,000 concurrent users; see [docs/ARCHITECTURE.md](docs/ARCHITECTUR
 | `frontend` | React UI |
 
 ## Running locally
-Requirements: Docker Desktop and JDK 21.
+Only Docker Desktop is needed to run the whole app:
 
 ```bash
-cp .env.example .env
-docker compose up -d        # Postgres, Redis, Kafka
+cp .env.example .env                                # then put your own secrets in it
+docker compose --profile app up -d --build          # http://localhost:8080
+docker compose --profile app down                   # stop; your data is kept
 ```
+
+To work on one service, start only the infrastructure and run that service yourself
+(JDK 21 for `core-api` and `judge-worker`, Node 20+ for `collab-server`):
+
+```bash
+docker compose up -d                                # Postgres, Redis, Kafka
+docker compose --profile app build judge-cpp-image  # the C++ sandbox image judge-worker uses
+node frontend/serve.cjs                             # the web app on http://localhost:5173
+```
+
+## Load testing
+`./loadtest/run.sh` simulates 2,000 users on a throwaway copy of the stack. How it works and the
+latest results: [docs/LOAD_TEST.md](docs/LOAD_TEST.md).
 
 ## Status
 Work in progress. See the commit history.

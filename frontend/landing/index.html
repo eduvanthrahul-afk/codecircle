@@ -343,7 +343,7 @@ footer {
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1l4 9 10-3-6 9 7 7-10 0-5 9-5-9-10 0 7-7-6-9 10 3z" fill="#FFE14D" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg>
     CodeCircle
   </a>
-  <nav class="top-nav"><a href="../app/index.html">Open the app</a><a class="btn btn-sm" href="#join">Claim your spot</a></nav>
+  <nav class="top-nav"><a href="/">Open the app</a><a class="btn btn-sm" href="#join">Claim your spot</a></nav>
 </header>
 
 <main id="top">
@@ -360,7 +360,7 @@ footer {
         <button class="btn" type="submit">Claim your spot</button>
         <p class="form-msg" role="status" aria-live="polite"></p>
       </form>
-      <p class="fine">Early access is open. One email when it launches. Nothing else. Or <a href="../app/index.html">jump in now</a>.</p>
+      <p class="fine">Early access is open. One email when it launches. Nothing else. Or <a href="/">jump in now</a>.</p>
     </div>
     <div class="burst" aria-hidden="true">first<br>AC<br>wins</div>
   </div>
@@ -462,7 +462,7 @@ footer {
 <section class="finale" id="join" aria-labelledby="finaleTitle">
   <div class="panel">
     <h2 id="finaleTitle">the clock's ready. are you?</h2>
-    <p>Claim your spot and hear first when it launches. Or <a href="../app/index.html">open the app</a> and start a room now.</p>
+    <p>Claim your spot and hear first when it launches. Or <a href="/">open the app</a> and start a room now.</p>
     <form class="lockin" novalidate>
       <label class="sr-only" for="footEmail">Email</label>
       <input id="footEmail" type="email" placeholder="you@example.com" autocomplete="email" required>
@@ -504,7 +504,8 @@ footer {
   });
 
   /* ---------- waitlist: saved by core-api (POST /api/waitlist) ---------- */
-  const API = (window.CODECIRCLE_API || "http://localhost:8080").replace(/\/$/, "");
+  // Same rule as the app: the dev server talks to core-api on its own port, anywhere else it shares our origin.
+  const API = (window.CODECIRCLE_API || (location.port === "5173" ? "http://localhost:8080" : location.origin)).replace(/\/$/, "");
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   document.querySelectorAll(".lockin").forEach(form => {
     const input = form.querySelector("input"), msg = form.querySelector(".form-msg"), btn = form.querySelector("button");

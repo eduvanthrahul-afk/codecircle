@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * The sockets connected to this instance, grouped by room. The instance subscribes to a
@@ -35,6 +36,11 @@ public class LocalRoomSockets implements MessageListener {
 
     private final Map<String, Map<String, WebSocketSession>> byRoom = new ConcurrentHashMap<>();
     private final RedisMessageListenerContainer container;
+    /**
+     * One subscription change at a time. When many rooms subscribe and unsubscribe at once (everyone
+     * reconnecting after a deploy), the container can lose some, and those rooms go silent.
+     */
+    private final ReentrantLock subscriptions = new ReentrantLock();
 
     public LocalRoomSockets(RedisMessageListenerContainer container, MeterRegistry meters) {
         this.container = container;
@@ -50,7 +56,7 @@ public class LocalRoomSockets implements MessageListener {
         byRoom.compute(code, (k, sessions) -> {
             if (sessions == null) {
                 sessions = new ConcurrentHashMap<>();
-                container.addMessageListener(this, new ChannelTopic(RedisRoomEvents.CHANNEL_PREFIX + code));
+                subscribe(code);
             }
             sessions.put(session.getId(), safe);
             return sessions;
@@ -61,11 +67,29 @@ public class LocalRoomSockets implements MessageListener {
         byRoom.computeIfPresent(code, (k, sessions) -> {
             sessions.remove(session.getId());
             if (sessions.isEmpty()) {
-                container.removeMessageListener(this, new ChannelTopic(RedisRoomEvents.CHANNEL_PREFIX + code));
+                unsubscribe(code);
                 return null;
             }
             return sessions;
         });
+    }
+
+    private void subscribe(String code) {
+        subscriptions.lock();
+        try {
+            container.addMessageListener(this, new ChannelTopic(RedisRoomEvents.CHANNEL_PREFIX + code));
+        } finally {
+            subscriptions.unlock();
+        }
+    }
+
+    private void unsubscribe(String code) {
+        subscriptions.lock();
+        try {
+            container.removeMessageListener(this, new ChannelTopic(RedisRoomEvents.CHANNEL_PREFIX + code));
+        } finally {
+            subscriptions.unlock();
+        }
     }
 
     /** Sends to one socket through its thread-safe wrapper. */

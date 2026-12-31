@@ -61,7 +61,8 @@ public class RunService {
                                String status, Integer exitCode, String stdout, String stderr, long timeMs,
                                boolean truncated, List<TestResult> tests) {}
 
-    public record RunAccepted(UUID runId) {}
+    /** ahead: unfinished runs in front of this one when it was queued (an estimate). */
+    public record RunAccepted(UUID runId, long ahead) {}
 
     private final RoomRepository rooms;
     private final RoomMemberRepository members;
@@ -70,11 +71,12 @@ public class RunService {
     private final RoomEvents roomEvents;
     private final KafkaEvents kafka;
     private final StringRedisTemplate redis;
+    private final RunQueue queue;
     private final Clock clock;
 
     public RunService(RoomRepository rooms, RoomMemberRepository members, UserRepository users,
                       RoomService roomService, RoomEvents roomEvents, KafkaEvents kafka,
-                      StringRedisTemplate redis, Clock clock) {
+                      StringRedisTemplate redis, RunQueue queue, Clock clock) {
         this.rooms = rooms;
         this.members = members;
         this.users = users;
@@ -82,6 +84,7 @@ public class RunService {
         this.roomEvents = roomEvents;
         this.kafka = kafka;
         this.redis = redis;
+        this.queue = queue;
         this.clock = clock;
     }
 
@@ -132,14 +135,22 @@ public class RunService {
         User user = users.findById(userId).orElseThrow();
         RunRequested job = new RunRequested(UUID.randomUUID(), normalized, userId, user.getUsername(),
                 language, source, input, clock.instant(), cases);
-        kafka.send(Topics.CODE_RUN_REQUESTED, normalized, job); // key = room, so one room's runs stay in order
+        long ahead = queue.add(job.runId());
+        kafka.send(Topics.CODE_RUN_REQUESTED, normalized, job) // key = room, so one room's runs stay in order
+                .whenComplete((ok, e) -> { if (e != null) queue.remove(job.runId()); });
         publish(normalized, "run_started", Map.of("runId", job.runId(), "username", user.getUsername(),
-                "userId", userId, "language", language, "tests", cases.size()));
-        return new RunAccepted(job.runId());
+                "userId", userId, "language", language, "tests", cases.size(), "ahead", ahead));
+        return new RunAccepted(job.runId(), ahead);
+    }
+
+    /** Unfinished runs in front of this one; 0 once it's next or done. */
+    public long ahead(UUID runId) {
+        return queue.ahead(runId);
     }
 
     /** Fan a finished run out to everyone in the room. */
     public void completed(RunCompleted result) {
+        queue.remove(result.runId());
         publish(result.roomCode(), "run_result", result);
     }
 

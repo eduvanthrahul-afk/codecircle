@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CodeCircle architecture map</title>
+<meta name="claude:search" content="An interactive 3D isometric architecture diagram of CodeCircle, a competitive programming app. Pick a journey (login, study room, Run button, battle, ranked, failures) and step through each hop between the browser, Caddy, core-api, Kafka topics, judge workers, Redis and Postgres. Comic-book look: sky blue, yellow, red, thick black outlines. Also a system design explainer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Patrick+Hand&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#7fe3ff,#0b3a4d);--dot:light-dark(#4fc9f0,#135069);--ink:light-dark(#000,#f4fbff);--line:#000;--panel:light-dark(#fff,#0a222d);--sun:#ffe14d;--red:#ff3b3b;--soft:light-dark(#333,#c4dbe5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg) radial-gradient(var(--dot) 2px,transparent 2.5px) 0 0/18px 18px;color:var(--ink);font:18px/1.45 "Patrick Hand","Trebuchet MS",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Luckiest Guy","Arial Black",sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:21px}
+p{margin:0;max-width:68ch}code{font:.82em ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+header,main>section{padding:clamp(20px,3vw,44px) max(16px,3vw)}
+.wrap{max-width:1320px;margin:auto;display:grid;gap:18px}
+header{padding-bottom:0}header p{font-size:20px}
+.panel{background:var(--panel);border:4px solid var(--line);box-shadow:6px 6px 0 var(--line)}
+nav{display:flex;flex-wrap:wrap;gap:10px}
+button{font:18px/1 "Patrick Hand","Trebuchet MS",sans-serif;min-height:44px;padding:8px 15px;border:3px solid var(--line);background:#fff;color:#000;cursor:pointer;box-shadow:3px 3px 0 var(--line)}
+button[aria-pressed=true]{background:var(--sun)}
+button.go{background:var(--red);color:#000}
+button:focus-visible,a:focus-visible,.scroll:focus-visible{outline:4px solid #8b5cff;outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 350px;align-items:stretch}
+.scroll{overflow-x:auto}
+#map{display:block;width:100%;min-width:820px;height:auto}
+#map text{font-family:"Patrick Hand","Trebuchet MS",sans-serif}
+.side{border-left:4px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:12px}
+.side .now{font-size:17px;color:var(--soft)}
+#detail{flex:1;min-height:210px}
+#where{font-size:15px;color:var(--soft);margin-top:10px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap}
+#steps{margin:0;padding:0;list-style:none;columns:2;column-gap:28px;counter-reset:s}
+#steps li{break-inside:avoid;margin-bottom:6px;counter-increment:s}
+#steps button{width:100%;text-align:start;box-shadow:none;border-color:transparent;background:none;color:var(--ink);display:grid;grid-template-columns:30px 1fr;gap:8px;line-height:1.25;align-items:baseline}
+#steps button::before{content:counter(s);font-family:"Luckiest Guy","Arial Black",sans-serif}
+#steps button[aria-pressed=true]{background:var(--sun);color:#000;border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:17px}
+th,td{text-align:start;vertical-align:top;padding:10px 12px;border-bottom:2px solid var(--line)}
+thead th{background:var(--sun);color:#000;font-family:"Luckiest Guy","Arial Black",sans-serif;font-weight:400}
+tbody tr:last-child td{border-bottom:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.two .panel{padding:18px 20px;display:grid;gap:10px;align-content:start}
+dl{margin:0;display:grid;gap:9px}dt{font-weight:700}dd{margin:0;color:var(--soft)}
+.yellow{background:var(--sun);color:#000;border-block:4px solid #000}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.nums b{display:block;font:400 clamp(28px,4vw,44px)/1.1 "Luckiest Guy","Arial Black",sans-serif}
+@media(max-width:940px){.stage{grid-template-columns:minmax(0,1fr)}.side{border-left:0;border-top:4px solid var(--line)}#detail{min-height:150px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){#steps{columns:1}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:2px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:6.6em;margin-inline-start:-7.2em;font-weight:700}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>How CodeCircle works, from login to result</h1>
+  <p>Pick a journey, then press Play or step through it. The red arc shows the hop being described.</p>
+  <nav id="flows" aria-label="Journeys"></nav>
+</div></header>
+<main>
+<section><div class="wrap">
+  <div class="panel stage">
+    <div class="scroll" tabindex="0" role="region" aria-label="Architecture map"><svg id="map" role="img" aria-label="3D map of CodeCircle: browser, Caddy, core-api modules, Kafka topics, judge workers, sandbox, collab-server, Redis, PostgreSQL and Codeforces"></svg></div>
+    <div class="side">
+      <p class="now" id="count"></p>
+      <div id="detail" aria-live="polite"><h3 id="title"></h3><p id="text"></p><p id="where"></p></div>
+      <div class="ctl"><button id="prev">Back</button><button id="next">Next</button><button id="play" class="go">Play</button></div>
+    </div>
+  </div>
+  <ol id="steps" aria-label="All steps in this journey"></ol>
+</div></section>
+
+<section class="yellow"><div class="wrap">
+  <h2>Measured with 2,000 simulated users</h2>
+  <div class="nums">
+    <p><b>Under 10 ms</b>for 95% of normal requests</p>
+    <p><b>24 s to 8 s</b>typical wait when 60 people press Run together</p>
+    <p><b>1 s to 4 ms</b>other requests while 300 people log in</p>
+    <p><b>0 of 250</b>rooms silent after everyone reconnects; it was up to 13</p>
+  </div>
+  <p>One laptop ran the app and the simulated users, with core-api at 2 GB. Battles and ranked matches were not load-tested.</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Kafka topics</h2>
+  <p>Kafka carries work that is slow, bursty or must not be lost. Every topic is keyed by room, so one room's events stay in order.</p>
+  <div class="panel"><table class="stack"><thead><tr><th>Topic</th><th>Partitions</th><th>Sent by</th><th>Read by (group)</th><th>Why it exists</th></tr></thead><tbody id="topics"></tbody></table></div>
+</div></section>
+
+<section><div class="wrap two">
+  <div class="panel"><h2>What Redis holds</h2><dl id="redis"></dl></div>
+  <div class="panel"><h2>How user code is locked down</h2><dl id="box"></dl></div>
+</div></section>
+</main>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const U = 25, C = Math.cos(Math.PI / 6), S = .5;
+const iso = (x, y, z = 0) => [(x - y) * C * U, (x + y) * S * U - z * U];
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const pts = (a) => a.map((p) => p.map((n) => n.toFixed(1)).join()).join(" ");
+
+// ---- the map: id, label, x, y, width, depth, height, [top, left, right] colours, shape
+const P = { paper: ["#ffffff", "#c9d6dc", "#e6eef2"], sun: ["#ffe14d", "#d1a900", "#f0c81f"], red: ["#ff6b62", "#b91f1f", "#e53a3a"], grape: ["#b79bff", "#6237cf", "#8b5cff"], mint: ["#79ecA3", "#149a45", "#2bd46b"], blue: ["#8fc7ff", "#2264b8", "#4a94ec"], dark: ["#51626b", "#1d282e", "#34434b"] };
+const SLABS = [
+  { label: "core-api (Java 21, Spring Boot)", x: 8, y: 0, w: 9.6, d: 16, h: .5, c: ["#d9f6ff", "#6fb9d2", "#a3dcef"], at: [8, 0] },
+  { label: "Kafka topics", x: 21.5, y: 0, w: 9.5, d: 16, h: .5, c: ["#fff3b0", "#c9a83a", "#e8cf6a"], at: [21.5, 0] },
+];
+const NODES = [
+  ["browser", "Browser", -3.5, 7, 2.6, 2.6, 1.9, P.paper],
+  ["caddy", "Caddy proxy", 2.4, 7, 2.4, 2.4, 2.2, P.mint],
+  ["auth", "Auth", 9, 1.2, 2.7, 2.3, 1.5, P.sun],
+  ["match", "Matchmaker", 13.7, 1.2, 2.7, 2.3, 1.5, P.sun],
+  ["rooms", "Rooms, live events", 9, 5, 2.7, 2.3, 1.5, P.sun],
+  ["poller", "CF poller", 13.7, 5, 2.7, 2.3, 1.5, P.sun],
+  ["social", "Friends", 9, 8.8, 2.7, 2.3, 1.5, P.sun],
+  ["battle", "Battles", 13.7, 8.8, 2.7, 2.3, 1.5, P.sun],
+  ["run", "Run service", 9, 12.6, 2.7, 2.3, 1.5, P.sun],
+  ["rating", "Ratings", 13.7, 12.6, 2.7, 2.3, 1.5, P.sun],
+  ["t_watch", "cf.watch.requested", 22.4, 1, 7.6, 1.3, .8, P.red, 3],
+  ["t_verdict", "cf.verdict.detected", 22.4, 4, 7.6, 1.3, .8, P.red, 3],
+  ["t_match", "match.finished", 22.4, 7, 7.6, 1.3, .8, P.red, 3],
+  ["t_req", "code.run.requested", 22.4, 10, 7.6, 1.3, .8, P.red, 6],
+  ["t_done", "code.run.completed", 22.4, 13, 7.6, 1.3, .8, P.red, 6],
+  ["judge", "3 judge workers", 33, 8.6, 1.6, 5.6, 1.9, P.grape, -3],
+  ["box", "Docker sandbox", 38, 10, 2.6, 2.6, 2.2, P.dark],
+  ["cf", "Codeforces", 17.4, -8, 2.6, 2.6, 2, P.blue],
+  ["collab", "collab-server (Yjs)", 4.6, 18.5, 2.8, 2.5, 1.7, P.grape],
+  ["redis", "Redis", 13, 20.5, 3, 3, 1.9, P.red, 0, "cyl"],
+  ["pg", "PostgreSQL", 21, 19.5, 3, 3, 1.9, P.blue, 0, "cyl"],
+].map(([id, label, x, y, w, d, h, c, parts = 0, shape]) => ({ id, label, x, y, w, d, h, c, parts, shape }));
+const onSlab = (n) => SLABS.some((s) => n.x >= s.x && n.x < s.x + s.w && n.y >= s.y && n.y < s.y + s.d);
+const byId = {};
+NODES.forEach((n) => { n.z = onSlab(n) ? .5 : 0; n.top = iso(n.x + n.w / 2, n.y + n.d / 2, n.z + n.h); byId[n.id] = n; });
+
+function prism({ x, y, w, d, h, c, z = 0, parts = 0 }) {
+  const f = (p, fill) => `<polygon points="${pts(p)}" fill="${fill}"/>`;
+  let s = f([iso(x, y + d, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x, y + d, z + h)], c[1])
+    + f([iso(x + w, y, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x + w, y, z + h)], c[2])
+    + f([iso(x, y, z + h), iso(x + w, y, z + h), iso(x + w, y + d, z + h), iso(x, y + d, z + h)], c[0]);
+  for (let i = 1; i < Math.abs(parts); i++) { // partitions, or separate workers
+    const cut = parts > 0 ? [iso(x + w * i / parts, y, z + h), iso(x + w * i / parts, y + d, z + h), iso(x + w * i / parts, y + d, z)]
+      : [iso(x, y - d * i / parts, z + h), iso(x + w, y - d * i / parts, z + h), iso(x + w, y - d * i / parts, z)];
+    s += `<polyline points="${pts(cut)}" fill="none"/>`;
+  }
+  return s;
+}
+function cylinder({ x, y, w, h, c }) {
+  const [cx, cy] = iso(x + w / 2, y + w / 2), rx = w * U * .62, ry = rx * .56, H = h * U;
+  const ring = (dy) => `<path d="M${cx - rx} ${cy - dy}a${rx} ${ry} 0 0 0 ${2 * rx} 0" fill="none"/>`;
+  return `<path d="M${cx - rx} ${cy - H}v${H}a${rx} ${ry} 0 0 0 ${2 * rx} 0v${-H}z" fill="${c[2]}"/>${ring(H * .33)}${ring(H * .66)}<ellipse cx="${cx}" cy="${cy - H}" rx="${rx}" ry="${ry}" fill="${c[0]}"/>`;
+}
+const textWidth = (t, size) => t.length * size * .5 + 14;
+function pill(t, x, y, size = 15, fill = "#fff", attrs = "") {
+  const w = textWidth(t, size);
+  return `<g ${attrs}><rect x="${x - w / 2}" y="${y - size * .75}" width="${w}" height="${size * 1.5}" fill="${fill}" stroke="#000" stroke-width="2"/><text x="${x}" y="${y + size * .33}" text-anchor="middle" font-size="${size}" fill="#000">${esc(t)}</text></g>`;
+}
+function shadow({ x, y, w, d }) { return `<polygon points="${pts([iso(x + .5, y + .7), iso(x + w + .5, y + .7), iso(x + w + .5, y + d + .7), iso(x + .5, y + d + .7)])}" fill="#000" opacity=".22"/>`; }
+
+// ---- journeys. Each step: from, to, title, what happens, where in the code
+const FLOWS = [
+  ["Log in", [
+    ["browser", "caddy", "Open the app", "Caddy is the only public door. It serves the web page and forwards /api, /ws and /collab, so everything shares one address.", "deploy/Caddyfile"],
+    ["browser", "caddy", "Send username and password", "The page posts to /api/auth/login.", "frontend/app/js/api.js"],
+    ["caddy", "auth", "Pass it on with the visitor's address", "Caddy adds X-Forwarded-For. core-api trusts it only from private addresses, so limits apply to each visitor and not to Caddy.", "application.yml, forward-headers-strategy"],
+    ["auth", "pg", "Find the account", "Looks up the user by username or email, ignoring case.", "AuthController.login"],
+    ["auth", "redis", "Check the attempt limits", "10 tries per account and address, 100 wrong per address and 100 per account, every 15 minutes. Past that the answer is 429.", "LoginLimiter"],
+    ["auth", "auth", "Check the password", "bcrypt is slow on purpose, so only 4 checks run at once. The rest wait in line, and a burst of logins can't take every CPU core.", "PasswordHasher"],
+    ["auth", "browser", "Return a signed token", "A JWT signed with HS256, valid for 24 hours. The server keeps no session, so any core-api instance can verify it.", "TokenService"],
+  ]],
+  ["Stay online", [
+    ["browser", "social", "Send a heartbeat every 20 seconds", "It says where you are: the lobby, a battle or a study room.", "social.js, POST /api/presence"],
+    ["social", "redis", "Mark you online", "One key per user that expires after 50 seconds. Close the tab and you go offline with no cleanup job.", "PresenceService"],
+    ["social", "pg", "Count friend requests", "Friendships live in PostgreSQL, one row per pair of people.", "FriendService"],
+    ["social", "browser", "Answer with invites and requests", "News arrives with the heartbeat's reply, so no extra socket is needed.", "SocialController.heartbeat"],
+  ]],
+  ["Study room", [
+    ["browser", "rooms", "Create or join a room", "A room has a 6-character code and holds up to 8 people.", "RoomController"],
+    ["rooms", "pg", "Save the room and its members", "PostgreSQL is the source of truth. Flyway owns the schema.", "RoomService"],
+    ["browser", "rooms", "Open the live socket", "/ws/rooms/CODE with the token. The first message is a snapshot of the whole room, so a reconnect never shows old data.", "RoomSocketHandler"],
+    ["rooms", "redis", "Subscribe to the room's channel", "Only while this instance has someone in the room. Subscriptions change one at a time: doing it concurrently left some rooms silent.", "LocalRoomSockets"],
+    ["browser", "collab", "Open the editor and whiteboard sockets", "Two Yjs documents per room, so the board can be locked while the code stays editable.", "study.js, /collab/CODE/code"],
+    ["collab", "rooms", "Ask who is allowed in", "The collab server verifies the token itself, then asks core-api for the member list.", "server.js, onConnection"],
+    ["collab", "redis", "Load the saved document", "If the read fails, the connection is refused and retried. Opening it blank would let the next save erase people's work.", "server.js, load"],
+    ["collab", "browser", "Share every keystroke", "Yjs is a CRDT: everyone's edits merge without conflicts. Changes are saved about 2 seconds later and kept for 7 days.", "server.js, scheduleSave"],
+  ]],
+  ["Run button", [
+    ["browser", "run", "Press Run", "The code goes to POST /api/rooms/CODE/runs through Caddy. The limit is 64 KB of code.", "study.js, runNow"],
+    ["run", "pg", "Check the room and the member", "Only members of a study room can run code.", "RunService.request"],
+    ["run", "redis", "Check the limit and join the count", "10 runs a minute per user. The run also joins a sorted set of unfinished runs, which gives the \"N runs ahead\" number.", "RunService, RunQueue"],
+    ["run", "t_req", "Put the job on Kafka", "The API never runs code. It queues the job, keyed by room, and answers 202 right away. If 300 people press Run, jobs wait here and the API stays fast.", "Topic code.run.requested, 6 partitions"],
+    ["run", "redis", "Tell the room it started", "Publishes run_started on the room's channel, so everyone sees the spinner.", "RunService.publish"],
+    ["t_req", "judge", "A worker picks it up", "3 workers with 2 consumers each share the group \"judge\". Six consumers on six partitions means six runs at once.", "Judge.on"],
+    ["judge", "box", "Run it in a throwaway container", "No network, 256 MB, one core, read-only disk, user nobody. C++ uses an image with bits/stdc++.h already compiled: about 1.2 s of compiling became 0.33 s.", "DockerSandbox, judge-worker/cpp"],
+    ["box", "judge", "Read the verdict", "A script in the container prints the exit code and time as the last line of stderr. That tells a timeout from running out of memory.", "DockerSandbox.interpret"],
+    ["judge", "t_done", "Send the result back", "Even a broken run gets an answer (SANDBOX_ERROR), so one bad job never blocks the ones behind it.", "Topic code.run.completed"],
+    ["t_done", "run", "core-api reads the result", "Consumer group core-api-runs. The run leaves the unfinished count.", "RunController.ResultConsumer"],
+    ["run", "redis", "Publish it to the room", "Redis pub/sub reaches every core-api instance, so it doesn't matter which one each person is connected to.", "RedisRoomEvents"],
+    ["redis", "rooms", "Each instance hears it", "Instances with sockets in that room receive the event.", "LocalRoomSockets.onMessage"],
+    ["rooms", "browser", "Everyone sees the output", "run_result goes down the live socket to the whole room.", "study.js, showRun"],
+  ]],
+  ["Battle", [
+    ["browser", "rooms", "The host presses Start", "At least 2 players, each with a linked Codeforces handle.", "RoomService.start"],
+    ["rooms", "cf", "Find what they have already solved", "Each player's history is cached in Redis for 6 hours. These slow calls happen before the database row is locked.", "CfSolvedCache"],
+    ["rooms", "pg", "Pick problems and start the clock", "The row lock means two people pressing Start can't start it twice.", "RoomService, ProblemPicker"],
+    ["rooms", "t_watch", "Ask for the players to be watched", "One message per problem, with the handles and the time window.", "Topic cf.watch.requested"],
+    ["t_watch", "poller", "The poller takes note", "Consumer group cf-poller stores the watch in the Redis hash cf:watch.", "CfWatchRegistrar"],
+    ["poller", "cf", "Check Codeforces every 3 seconds", "One call returns the latest 1,000 submissions on the whole site and covers every battle. Codeforces allows about one call per 2 seconds, and a Redis lease keeps a single poller active.", "CfVerdictPoller"],
+    ["poller", "t_verdict", "Report a verdict", "Marked as seen only after Kafka has it. A crash can cause a duplicate, never a lost verdict.", "Topic cf.verdict.detected"],
+    ["t_verdict", "battle", "Update the battle", "Consumer group core-api-battles.", "BattleService.onVerdict"],
+    ["battle", "pg", "Save it exactly once", "The submission id is the primary key, so a repeat does nothing. The row lock lets only one player win.", "room_submissions"],
+    ["battle", "redis", "Update the scoreboard live", "The event reaches every browser in the room the same way a run result does.", "RoomEvents"],
+    ["battle", "t_match", "Announce the end", "Sent when someone solves every problem, or 45 seconds after the clock runs out.", "Topic match.finished"],
+  ]],
+  ["Ranked match", [
+    ["browser", "match", "Join the queue", "You need a linked Codeforces handle. You prove it's yours by submitting a compile error to problem 4A.", "MatchmakingService.join"],
+    ["match", "redis", "Wait in a sorted set", "The score is your rating, so players of similar strength sit next to each other.", "mm:queue"],
+    ["match", "redis", "Pair two players", "Runs every second on one instance, held by a lease. A Lua script removes both players in one step, only if both are still waiting.", "MatchmakingService.matchOnce"],
+    ["match", "rooms", "Create the battle", "From here it's a normal 1v1 battle. If no problem can be picked, both go back in the queue.", "RoomService.createRankedBattle"],
+    ["battle", "t_match", "The battle ends", "Rating changes are a separate job, so they never slow the battle down.", "Topic match.finished"],
+    ["t_match", "rating", "Work out the new ratings", "Consumer group ratings. Elo with K = 40 for the first 10 games, then 24.", "RatingService, Elo"],
+    ["rating", "pg", "Save both ratings together", "Both players' rows are locked in id order, so two matches can't deadlock. A repeated message finds its rows and stops.", "rating_changes"],
+    ["rating", "redis", "Update the leaderboard", "A sorted set ranks players. It can be rebuilt from PostgreSQL if Redis is empty.", "Leaderboard"],
+  ]],
+  ["When things fail", [
+    ["t_verdict", "battle", "A consumer throws an error", "core-api retries after 0.5, 1 and 2 seconds.", "KafkaConfig.kafkaErrorHandler"],
+    ["battle", "t_verdict", "It still fails", "The message moves to a dead-letter topic with the same name plus .dlq, so it isn't lost and doesn't block the rest.", "KafkaConfig"],
+    ["judge", "t_done", "The sandbox breaks", "The worker answers with SANDBOX_ERROR. The user sees a message and can try again.", "Judge.judge"],
+    ["t_req", "judge", "A worker dies in the middle of a run", "Its partitions move to the other workers. Kafka delivers the unfinished job again.", "Consumer group judge"],
+    ["browser", "rooms", "Everyone loses connection at once", "Browsers reconnect at a random moment in the first 5 seconds. Without that, 2,000 people could come back within the same second.", "live.js"],
+    ["collab", "redis", "Redis fails while a document loads", "The connection is refused and tried again, so an empty document never replaces the saved one.", "server.js, load"],
+  ]],
+];
+
+// ---- draw the parts that never change
+const svg = $("map");
+const drawn = [...NODES].sort((a, b) => (a.x + a.w / 2 + a.y + a.d / 2) - (b.x + b.w / 2 + b.y + b.d / 2));
+const slabTag = (s) => { const [x, y] = iso(...s.at, s.h); return pill(s.label, x, y - 24, 17, "#ffe14d"); };
+svg.innerHTML = `<g stroke="#000" stroke-width="2" stroke-linejoin="round">
+  ${SLABS.map(shadow).join("").replace(/<polygon/g, '<polygon stroke="none"')}${SLABS.map(prism).join("")}
+  ${drawn.map((n) => `<g data-n="${n.id}"><g stroke="none">${n.shape ? "" : shadow(n)}</g>${n.shape ? cylinder(n) : prism(n)}</g>`).join("")}</g>
+  <g>${SLABS.map(slabTag).join("")}</g><g id="arcs"></g>
+  <g>${NODES.map((n) => { // topic names sit at the left end of their bar, other names under their block
+    const at = n.id.startsWith("t_") ? iso(n.x + 2.2, n.y + n.d, n.z + .1) : iso(n.x + n.w, n.y + n.d, n.z);
+    return pill(n.label, n.id.startsWith("t_") ? at[0] : (iso(n.x, n.y + n.d)[0] + iso(n.x + n.w, n.y)[0]) / 2, at[1] + (n.shape ? 14 : 6), 17, "#fff", `data-l="${n.id}"`);
+  }).join("")}</g><g id="dot"></g>`;
+const box = svg.getBBox();
+svg.setAttribute("viewBox", `${box.x - 14} ${box.y - 40} ${box.width + 28} ${box.height + 54}`);
+
+// ---- one step at a time
+let flow = 0, step = 0, timer = null;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function arc(a, b) {
+  const [x1, y1] = byId[a].top, [x2, y2] = byId[b].top;
+  if (a === b) return { d: `M${x1 - 16} ${y1}C${x1 - 60} ${y1 - 85} ${x1 + 60} ${y1 - 85} ${x1 + 16} ${y1 - 4}`, end: [x1 + 16, y1 - 4], from: [x1 + 40, y1 - 60] };
+  const lift = Math.min(150, 45 + Math.hypot(x2 - x1, y2 - y1) * .24), cx = (x1 + x2) / 2, cy = Math.min(y1, y2) - lift;
+  return { d: `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`, end: [x2, y2], from: [cx, cy] };
+}
+function head({ end: [x, y], from: [fx, fy] }) {
+  const t = Math.atan2(y - fy, x - fx), p = (r, o) => [x + r * Math.cos(t + o), y + r * Math.sin(t + o)];
+  return `<polygon points="${pts([[x, y], p(-20, .42), p(-20, -.42)])}" fill="#ff3b3b" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/>`;
+}
+function show() {
+  const [name, steps] = FLOWS[flow], [a, b, title, text, where] = steps[step];
+  const used = new Set(steps.flatMap((s) => [s[0], s[1]]));
+  svg.querySelectorAll("[data-n]").forEach((g) => { g.style.opacity = used.has(g.dataset.n) ? 1 : .5; });
+  svg.querySelectorAll("[data-l]").forEach((g) => {
+    g.style.opacity = used.has(g.dataset.l) ? 1 : .82;
+    g.firstChild.setAttribute("fill", g.dataset.l === a || g.dataset.l === b ? "#ffe14d" : "#fff");
+  });
+  const now = arc(a, b);
+  $("arcs").innerHTML = steps.map((s, i) => i < step ? `<path d="${arc(s[0], s[1]).d}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="3 6" opacity=".6"/>` : "").join("")
+    + `<path d="${now.d}" fill="none" stroke="#000" stroke-width="9" stroke-linecap="round"/><path d="${now.d}" fill="none" stroke="#ff3b3b" stroke-width="5" stroke-linecap="round"/>${head(now)}`;
+  $("dot").innerHTML = still ? "" : `<circle r="8" fill="#ffe14d" stroke="#000" stroke-width="3"><animateMotion dur="1.5s" repeatCount="indefinite" path="${now.d}"/></circle>`;
+  const view = svg.parentElement, mid = (byId[a].top[0] + byId[b].top[0]) / 2; // small screens: keep the hop in sight
+  view.scrollTo({ left: (mid - svg.viewBox.baseVal.x) / svg.viewBox.baseVal.width * svg.clientWidth - view.clientWidth / 2, behavior: still ? "auto" : "smooth" });
+  $("count").textContent = `${name}: step ${step + 1} of ${steps.length}. ${byId[a].label}${a === b ? "" : ` to ${byId[b].label}`}`;
+  $("title").textContent = title; $("text").textContent = text; $("where").textContent = `In the code: ${where}`;
+  $("prev").disabled = step === 0; $("next").disabled = step === steps.length - 1;
+  $("flows").querySelectorAll("button").forEach((el, i) => el.setAttribute("aria-pressed", i === flow));
+  $("steps").querySelectorAll("button").forEach((el, i) => el.setAttribute("aria-pressed", i === step));
+}
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+function pick(i) {
+  flow = i; step = 0; stop();
+  $("steps").innerHTML = FLOWS[i][1].map((s, k) => `<li><button data-k="${k}"><span>${esc(s[2])}</span></button></li>`).join("");
+  show();
+}
+$("flows").innerHTML = FLOWS.map(([n], i) => `<button data-i="${i}">${n}</button>`).join("");
+$("flows").onclick = (e) => { const el = e.target.closest("button"); if (el) pick(+el.dataset.i); };
+$("steps").onclick = (e) => { const el = e.target.closest("button"); if (el) { stop(); step = +el.dataset.k; show(); } };
+$("prev").onclick = () => { stop(); step--; show(); };
+$("next").onclick = () => { stop(); step++; show(); };
+$("play").onclick = () => {
+  if (timer) { stop(); return; }
+  if (step === FLOWS[flow][1].length - 1) { step = 0; show(); }
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { if (step < FLOWS[flow][1].length - 1) { step++; show(); } else stop(); }, 5000);
+};
+
+// ---- reference tables
+const heads = ["Topic", "Partitions", "Sent by", "Read by", "Why"];
+$("topics").innerHTML = [
+  ["code.run.requested", "6", "Run service", "judge-worker (judge)", "Someone pressed Run. Jobs wait here, so a burst never reaches the API."],
+  ["code.run.completed", "6", "judge-worker", "Run service (core-api-runs)", "The output, on its way back to the room."],
+  ["cf.watch.requested", "3", "Rooms", "CF poller (cf-poller)", "A battle started: watch these players on this problem."],
+  ["cf.verdict.detected", "3", "CF poller", "Battles (core-api-battles)", "A watched player got a verdict on Codeforces."],
+  ["match.finished", "3", "Battles", "Ratings (ratings)", "A battle ended. Ranked ones change ratings."],
+  ["<topic>.dlq", "1 each", "core-api consumers", "Nobody yet: checked by hand", "Messages that still failed after the retries."],
+].map((r) => `<tr>${r.map((c, i) => `<td data-l="${heads[i]}">${i ? esc(c) : `<code>${esc(c)}</code>`}</td>`).join("")}</tr>`).join("");
+const list = (rows) => rows.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join("");
+$("redis").innerHTML = list([
+  ["Live events", "room:CODE channels carry every room change to every core-api instance and to the collab server."],
+  ["Limits", "Login attempts, runs per minute, waitlist sign-ups and Codeforces calls. All instances share the counts."],
+  ["Queues and rankings", "Sorted sets for matchmaking, the leaderboard and unfinished runs."],
+  ["Short-lived state", "Who is online, active Codeforces watches and solved problems."],
+  ["Study documents", "The shared code and whiteboard, kept for 7 days."],
+  ["Leases", "Only one instance at a time runs the matchmaker and the Codeforces poller."],
+]);
+$("box").innerHTML = list([
+  ["No network", "Code can't call out or reach the databases."],
+  ["Hard limits", "256 MB of memory with no swap, 1 core, 64 processes and 16 MB files."],
+  ["No privileges", "Runs as nobody with every capability dropped and a read-only disk. Only a 64 MB /tmp is writable."],
+  ["Time limits", "2 seconds for C++, 4 for Java and Python, and the worker stops the whole container after 30."],
+  ["Thrown away", "Each run gets a new container, deleted when it ends."],
+  ["The trade-off", "Workers use the host's Docker socket, which is as powerful as root. In production they belong on their own machine."],
+]);
+pick(3);
+}
+</script>
+</body>
+</html>
