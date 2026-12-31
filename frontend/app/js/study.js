@@ -307,11 +307,29 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
     output.hidden = tab !== "output";
     view.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
   }
+  let queueTimer = null;
+  /** While a run waits, keep "N runs ahead" current. Stops when the next run event replaces it. */
+  function watchQueue(runId, ahead) {
+    const note = output.querySelector(".queue-note");
+    const show = (n) => { note.textContent = n > 0 ? `${n} ${n === 1 ? "run" : "runs"} ahead` : ""; };
+    show(ahead);
+    if (!(ahead > 0)) return;
+    const timer = queueTimer = setInterval(async () => {
+      if (!note.isConnected) { clearInterval(timer); return; }
+      try {
+        const { ahead: n } = await api.runPosition(runId);
+        show(n);
+        if (n === 0) clearInterval(timer);
+      } catch { /* the next tick tries again */ }
+    }, 2000);
+  }
   function showRun(ev) {
     const d = ev.detail;
+    clearInterval(queueTimer);
     if (ev.type === "run_started") {
       output.innerHTML = `<p class="run-head"><span class="spinner" aria-hidden="true"></span>
-        Running ${esc(d.username)}'s ${esc(LANG_LABELS[d.language] || d.language)}${d.tests ? ` on ${esc(d.tests)} tests` : ""}…</p>`;
+        Running ${esc(d.username)}'s ${esc(LANG_LABELS[d.language] || d.language)}${d.tests ? ` on ${esc(d.tests)} tests` : ""}… <span class="queue-note hint-inline"></span></p>`;
+      watchQueue(d.runId, d.ahead);
     } else if (d.tests && d.tests.length) {
       const [label, kind] = d.status === "OK" ? ["All tests passed", "ok"] : RUN_STATUS[d.status] || [d.status, "warn"];
       output.innerHTML = `

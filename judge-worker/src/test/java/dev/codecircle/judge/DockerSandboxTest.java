@@ -29,7 +29,7 @@ class DockerSandboxTest {
         assertThat(joined).contains("--network none", "--memory 256m", "--memory-swap 256m", "--pids-limit 64",
                 "--read-only", "--cap-drop ALL", "--security-opt no-new-privileges", "--user 65534:65534", "--rm");
         assertThat(cmd).contains(Path.of("/tmp/box").toAbsolutePath() + ":/box:ro");
-        assertThat(cmd).contains("gcc:14");
+        assertThat(cmd).contains("codecircle-judge-cpp:14");
         assertThat(cmd.get(cmd.size() - 3)).isEqualTo("sh"); // image, then sh -c <script>
     }
 

@@ -15,6 +15,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -46,6 +47,14 @@ public class RunController {
                 req.tests());
     }
 
+    public record QueuePosition(long ahead) {}
+
+    /** Polled by the study room while a run waits. Run ids are random, so knowing one is enough. */
+    @GetMapping("/api/runs/{runId}/position")
+    public QueuePosition position(@PathVariable UUID runId) {
+        return new QueuePosition(runs.ahead(runId));
+    }
+
     @Component
     static class ResultConsumer {
         private final RunService runs;
@@ -68,7 +77,9 @@ public class RunController {
         RunService runService(RoomRepository rooms, RoomMemberRepository members, UserRepository users,
                               RoomService roomService, RoomEvents roomEvents, KafkaEvents kafka,
                               StringRedisTemplate redis) {
-            return new RunService(rooms, members, users, roomService, roomEvents, kafka, redis, Clock.systemUTC());
+            Clock clock = Clock.systemUTC();
+            return new RunService(rooms, members, users, roomService, roomEvents, kafka, redis,
+                    new RunQueue(redis, clock), clock);
         }
     }
 }

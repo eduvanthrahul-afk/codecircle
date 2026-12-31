@@ -3,7 +3,6 @@ package dev.codecircle.core.room;
 import dev.codecircle.core.codeforces.CfSolvedCache;
 import dev.codecircle.core.codeforces.link.CfAccountRepository;
 import dev.codecircle.core.common.ApiException;
-import dev.codecircle.core.user.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.context.annotation.Bean;
@@ -118,10 +117,10 @@ public class RoomController {
     @Configuration
     static class Wiring {
         @Bean
-        RoomService roomService(RoomRepository rooms, RoomMemberRepository members, UserRepository users,
+        RoomService roomService(RoomRepository rooms, RoomMemberRepository members,
                                 CfAccountRepository cfAccounts, CfSolvedCache solvedCache, ProblemPicker picker,
                                 RoomProblems problems, PlatformTransactionManager txManager, RoomListener listener) {
-            return new RoomService(rooms, members, users, cfAccounts, solvedCache, picker, problems,
+            return new RoomService(rooms, members, cfAccounts, solvedCache, picker, problems,
                     new RoomCodes(), new TransactionTemplate(txManager), Clock.systemUTC(), listener);
         }
     }

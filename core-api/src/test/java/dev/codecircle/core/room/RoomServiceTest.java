@@ -5,7 +5,6 @@ import dev.codecircle.core.codeforces.CodeforcesException;
 import dev.codecircle.core.codeforces.link.CfAccount;
 import dev.codecircle.core.codeforces.link.CfAccountRepository;
 import dev.codecircle.core.common.ApiException;
-import dev.codecircle.core.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -59,15 +58,16 @@ class RoomServiceTest {
         solved = mock(CfSolvedCache.class);
         picker = mock(ProblemPicker.class);
         problems = mock(RoomProblems.class);
-        UserRepository users = mock(UserRepository.class);
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
-        service = new RoomService(rooms, members, users, cfAccounts, solved, picker, problems,
+        service = new RoomService(rooms, members, cfAccounts, solved, picker, problems,
                 new RoomCodes(), tx, Clock.fixed(NOW, ZoneOffset.UTC), listener);
 
         room = new Room("ABC234", host, 1200, 1600, 30, NOW);
         when(rooms.findByCode("ABC234")).thenReturn(Optional.of(room));
         when(rooms.lockByCode("ABC234")).thenReturn(Optional.of(room));
         when(members.findByKeyRoomIdOrderByJoinedAt(room.getId())).thenAnswer(inv -> List.copyOf(memberRows));
+        when(members.findRows(room.getId())).thenAnswer(inv -> memberRows.stream()
+                .map(m -> new MemberRow(m.getUserId(), "user", null)).toList());
         when(members.countByKeyRoomId(room.getId())).thenAnswer(inv -> (long) memberRows.size());
         memberRows.add(new RoomMember(room.getId(), host, NOW));
     }
