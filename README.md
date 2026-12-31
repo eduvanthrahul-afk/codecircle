@@ -34,6 +34,10 @@ cp .env.example .env
 docker compose up -d        # Postgres, Redis, Kafka
 ```
 
+## Load testing
+`./loadtest/run.sh` simulates 2,000 users on a throwaway copy of the stack. How it works and the
+latest results: [docs/LOAD_TEST.md](docs/LOAD_TEST.md).
+
 ## Status
 Work in progress. See the commit history.
 
