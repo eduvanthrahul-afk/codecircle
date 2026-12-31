@@ -145,11 +145,14 @@ public class DockerSandbox {
         StringBuilder s = new StringBuilder();
         compileStep(s, lang);
         s.append("s=$(date +%s%N)\n")
-         .append("timeout -k 1 ").append(lang.timeLimitSeconds).append(' ').append(lang.run).append(" < /box/input.txt\n")
+         .append("timeout -k 1 ").append(lang.timeLimitSeconds).append(' ').append(lang.run).append(" < /box/input.txt 2> /tmp/.e\n")
          .append("c=$?\n")
          .append("e=$(date +%s%N)\n")
          // dash (the images' /bin/sh) can't parse "$(( (e - s) ... ))" inside quotes; compute it first
          .append("t=$(( (e - s) / 1000000 ))\n")
+         // Cut stderr here, not while reading it: the marker must stay within what the worker keeps.
+         // One byte over the limit tells interpret() that something was cut.
+         .append("head -c ").append(MAX_STDERR + 1).append(" /tmp/.e >&2\n")
          .append("printf '\\n").append(MARKER).append("%s:%s\\n' \"$c\" \"$t\" >&2\n");
         return s.toString();
     }
@@ -201,7 +204,12 @@ public class DockerSandbox {
             return new Result("COMPILE_ERROR", null, "", stderr, 0, out.truncated());
         }
         int code = Integer.parseInt(m.group(1));
-        return new Result(exitStatus(lang, code, ms), code, out.stdout(), stderr, ms, out.truncated());
+        byte[] err = stderr.getBytes(StandardCharsets.UTF_8);
+        boolean cut = err.length > MAX_STDERR;
+        if (cut) {
+            stderr = new String(err, 0, MAX_STDERR, StandardCharsets.UTF_8);
+        }
+        return new Result(exitStatus(lang, code, ms), code, out.stdout(), stderr, ms, out.truncated() || cut);
     }
 
     static String exitStatus(Language lang, int code, long ms) {

@@ -358,7 +358,7 @@ export async function studyView(code, { view, esc, toast, go, onLeave, bind, bus
           ${d.status === "RUNTIME_ERROR" ? `exit ${esc(d.exitCode)} · ` : ""}${d.timeMs ? `${esc(d.timeMs)} ms · ` : ""}run by ${esc(d.username)}</p>
         ${d.stdout ? `<pre class="out">${esc(d.stdout)}</pre>` : ""}
         ${d.stderr ? `<pre class="err-out">${esc(d.stderr)}</pre>` : ""}
-        ${d.truncated ? `<p class="hint">Output was cut off at 64 KB.</p>` : ""}
+        ${d.truncated ? `<p class="hint">Output was cut off: 64 KB of output and 16 KB of errors at most.</p>` : ""}
         ${!d.stdout && !d.stderr ? `<p class="hint">No output.</p>` : ""}`;
     }
     showTab("output");
