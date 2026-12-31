@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -91,5 +92,17 @@ public class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    PasswordHasher passwordHasher(PasswordEncoder encoder,
+                                  @Value("${codecircle.auth.max-concurrent-hashes}") int maxConcurrent,
+                                  @Value("${codecircle.auth.max-hash-wait}") Duration maxWait) {
+        return new PasswordHasher(encoder, maxConcurrent, maxWait);
+    }
+
+    @Bean
+    LoginLimiter loginLimiter(StringRedisTemplate redis) {
+        return new LoginLimiter(redis);
     }
 }

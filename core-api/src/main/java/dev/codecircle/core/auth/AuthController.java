@@ -3,6 +3,7 @@ package dev.codecircle.core.auth;
 import dev.codecircle.core.common.ApiException;
 import dev.codecircle.core.user.User;
 import dev.codecircle.core.user.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -10,7 +11,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 @RestController
@@ -25,12 +27,14 @@ import java.util.UUID;
 public class AuthController {
 
     private final UserRepository users;
-    private final PasswordEncoder passwordEncoder;
+    private final PasswordHasher passwords;
+    private final LoginLimiter limiter;
     private final TokenService tokens;
 
-    public AuthController(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens) {
+    public AuthController(UserRepository users, PasswordHasher passwords, LoginLimiter limiter, TokenService tokens) {
         this.users = users;
-        this.passwordEncoder = passwordEncoder;
+        this.passwords = passwords;
+        this.limiter = limiter;
         this.tokens = tokens;
     }
 
@@ -43,7 +47,7 @@ public class AuthController {
         if (users.emailTaken(req.email())) {
             throw new ApiException(HttpStatus.CONFLICT, "email_taken", "An account with that email already exists");
         }
-        User user = new User(req.username(), req.email().trim(), passwordEncoder.encode(req.password()));
+        User user = new User(req.username(), req.email().trim(), passwords.encode(req.password()));
         try {
             users.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
@@ -54,10 +58,19 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest req) {
-        User user = users.findByLogin(req.login().trim())
-                .filter(u -> passwordEncoder.matches(req.password(), u.getPasswordHash()))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "bad_credentials", "Wrong username or password"));
+    public AuthResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        String login = req.login().trim();
+        Optional<User> found = users.findByLogin(login);
+        // By id when the account exists, so its username and its email share one count.
+        String account = found.map(u -> u.getId().toString()).orElse(login.toLowerCase(Locale.ROOT));
+        String ip = http.getRemoteAddr();
+
+        limiter.check(account, ip);
+        User user = found.filter(u -> passwords.matches(req.password(), u.getPasswordHash())).orElseThrow(() -> {
+            limiter.failed(account, ip);
+            return new ApiException(HttpStatus.UNAUTHORIZED, "bad_credentials", "Wrong username or password");
+        });
+        limiter.succeeded(account, ip);
         return AuthResponse.of(user, tokens.issue(user));
     }
 
@@ -67,7 +80,7 @@ public class AuthController {
             @NotBlank @Email @Size(max = 254) String email,
             @NotBlank @Size(min = 8, max = 72, message = "8-72 characters") String password) {}
 
-    public record LoginRequest(@NotBlank String login, @NotBlank String password) {}
+    public record LoginRequest(@NotBlank @Size(max = 254) String login, @NotBlank String password) {}
 
     public record AuthResponse(String token, Instant expiresAt, UUID userId, String username, int rating) {
         static AuthResponse of(User u, TokenService.IssuedToken t) {

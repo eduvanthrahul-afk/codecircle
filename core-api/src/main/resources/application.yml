@@ -32,6 +32,9 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # Behind Caddy every request comes from the proxy; take the visitor's address from
+  # X-Forwarded-For (trusted only from private addresses). The per-IP limits need it.
+  forward-headers-strategy: native
 
 management:
   endpoints:
@@ -47,6 +50,10 @@ codecircle:
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-dev-only-secret-dev-only-secret-0123456789}
     ttl: ${JWT_TTL:PT24H}
+  auth:
+    # bcrypt hashes running at once; more logins than this wait up to max-hash-wait.
+    max-concurrent-hashes: ${MAX_CONCURRENT_HASHES:4}
+    max-hash-wait: ${MAX_HASH_WAIT:PT15S}
   codeforces:
     base-url: ${CF_BASE_URL:https://codeforces.com/api}
     # Problem pages, for sample tests (the API doesn't have them).
