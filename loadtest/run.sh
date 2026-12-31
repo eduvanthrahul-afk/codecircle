@@ -5,7 +5,7 @@
 #   docker compose --profile app build
 #   (cd collab-server && npm ci)
 #   ./loadtest/run.sh                     # core-api with its normal memory limit
-#   CORE_MEM=2g ./loadtest/run.sh         # try another limit
+#   CORE_MEM=768m ./loadtest/run.sh       # try another limit
 #   SCRIPT=reconnect.mjs ./loadtest/run.sh  # only check live updates after a mass reconnect
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -79,7 +79,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*,https://*.app.github.dev}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-25}
-    mem_limit: 768m
+    mem_limit: ${CORE_MEM:-2g}  # 768m ran out of heap at 2,000 users (docs/LOAD_TEST.md)
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
       interval: 10s

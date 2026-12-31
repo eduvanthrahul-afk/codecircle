@@ -1,5 +1,5 @@
 # Overrides for the throwaway load-test copy (see run.sh): no published ports, Codeforces
-# unreachable so the test never touches their site, and a core-api memory limit to try out.
+# unreachable so the test never touches their site.
 services:
   postgres: { ports: !reset [] }
   redis: { ports: !reset [] }
@@ -7,7 +7,6 @@ services:
   web: { ports: !reset [] }
   core-api:
     image: codecircle-core-api
-    mem_limit: ${CORE_MEM:-768m}
     environment: { CF_BASE_URL: "http://127.0.0.1:9/api", CF_SITE_URL: "http://127.0.0.1:9" }
   collab-server: { image: codecircle-collab-server }
   judge-worker:

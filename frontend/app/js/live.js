@@ -6,6 +6,7 @@
 import { roomSocketUrl } from "./api.js";
 
 const PING_EVERY_MS = 25_000;
+const FIRST_RETRY_WITHIN_MS = 5_000;
 const MAX_BACKOFF_MS = 15_000;
 
 export function connectRoom(code, { onEvent, onStatus }) {
@@ -42,7 +43,9 @@ export function connectRoom(code, { onEvent, onStatus }) {
         return;
       }
       onStatus?.("reconnecting");
-      const delay = Math.min(MAX_BACKOFF_MS, 500 * 2 ** attempt++) + Math.random() * 300;
+      // Anywhere in the window, not at its end: after a deploy everyone drops together, and
+      // they must not all come back in the same second.
+      const delay = Math.random() * Math.min(MAX_BACKOFF_MS, FIRST_RETRY_WITHIN_MS * 2 ** attempt++);
       retryTimer = setTimeout(open, delay);
     };
   }
