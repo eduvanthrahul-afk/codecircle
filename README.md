@@ -17,7 +17,12 @@ Java 21 · Spring Boot 4 · PostgreSQL · Redis · Kafka · WebSockets · Docker
 
 ## Architecture
 Designed for 1,000 concurrent users; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-For an interactive 3D map of every journey, open [docs/architecture.html](docs/architecture.html) in a browser.
+Click the picture for the interactive 3D map, which steps through every journey from login to result.
+
+[![3D map of the CodeCircle architecture](docs/architecture.png)](https://eduvanthrahul-afk.github.io/codecircle/)
+
+Its source is [docs/architecture.html](docs/architecture.html). The live page is served from the `gh-pages` branch, so copy
+changes there as `index.html`.
 
 | Service | Role |
 |---|---|
