@@ -139,3 +139,65 @@ test("jwt verification", () => {
   assert.throws(() => verifyJwt(token(HOST, { exp: 1 }), SECRET), /expired/);
   assert.throws(() => verifyJwt("a.b", SECRET), /malformed/);
 });
+
+// ---- saved documents
+
+/** Just enough of node-redis: get can be made to fail or wait. */
+function fakeRedis(saved) {
+  const data = new Map(Object.entries(saved));
+  const fake = { data, onGet: async () => {} };
+  fake.client = {
+    get: async (k) => { await fake.onGet(); return data.get(k) ?? null; },
+    set: async (k, v) => { data.set(k, v); },
+  };
+  fake.subscriber = { subscribe: async () => {}, unsubscribe: async () => {} };
+  return fake;
+}
+
+function savedCode(text) {
+  const doc = new Y.Doc();
+  doc.getText("code").insert(0, text);
+  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString("base64");
+}
+
+async function withServer(redis, run) {
+  const server = createCollabServer({
+    port: 0, jwtSecret: SECRET, coreApiUrl: `http://localhost:${api.address().port}`, redis,
+    log: { warn() {}, error() {} },
+  });
+  const base = `ws://localhost:${await server.listen()}`;
+  const mine = [];
+  const join = (sub) => {
+    const doc = new Y.Doc();
+    const provider = new WebsocketProvider(base, "STUDYA/code", doc, { params: { token: token(sub) }, disableBc: true });
+    mine.push(provider);
+    return { doc, provider, text: () => doc.getText("code").toString() };
+  };
+  try { await run(join); } finally {
+    mine.forEach((p) => { p.destroy(); p.awareness.destroy(); p.doc.destroy(); });
+    await server.close();
+  }
+}
+
+test("a failed load never overwrites the saved code", async () => {
+  const before = savedCode("int important;");
+  const redis = fakeRedis({ "collab:doc:STUDYA/code": before });
+  let failures = 1;
+  redis.onGet = async () => { if (failures-- > 0) throw new Error("redis is down"); };
+  await withServer(redis, async (join) => {
+    const a = join(HOST); // the first try is refused; the provider reconnects by itself
+    await until(() => a.text() === "int important;", 5000);
+  });
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, Buffer.from(redis.data.get("collab:doc:STUDYA/code"), "base64"));
+  assert.equal(doc.getText("code").toString(), "int important;");
+});
+
+test("people who join while a document loads get all of it", async () => {
+  const redis = fakeRedis({ "collab:doc:STUDYA/code": savedCode("int slow;") });
+  redis.onGet = () => new Promise((r) => setTimeout(r, 300));
+  await withServer(redis, async (join) => {
+    const a = join(HOST), b = join(GUEST);
+    await until(() => a.text() === "int slow;" && b.text() === "int slow;");
+  });
+});
